@@ -313,8 +313,7 @@
   </div>
 
   <script>
-    // GANTI DENGAN URL WEB APP APPS SCRIPT ANDA (BERAKHIRAN /exec)
-    const API_URL = 'URL_WEB_APP_APPS_SCRIPT_ANDA';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwST_rLuXyDzCwzx3OWJCtpuxjO9YPB1t79Yqf-1db_E9P3FOvE2fZdGYguNigLlrZC/exec';
 
     const USER_STORAGE_KEY = 'PWA_SO_USER_V1';
     const QUEUE_STORAGE_KEY = 'PWA_SO_QUEUE_V1';
@@ -377,10 +376,6 @@
       const password = document.getElementById('loginPassword').value.trim();
       if (!username || !password) {
         showLoginMsg('Username dan password wajib diisi.');
-        return;
-      }
-      if (!API_URL || API_URL.includes('URL_WEB_APP')) {
-        showLoginMsg('API_URL belum diisi URL Web App Apps Script Anda.');
         return;
       }
 
@@ -578,10 +573,6 @@
         setMsg('Masih offline. Keluar dari reefer dulu lalu tekan Kirim ke Sheet.');
         return;
       }
-      if (!API_URL || API_URL.includes('URL_WEB_APP')) {
-        setMsg('API_URL belum diisi URL Web App Apps Script Anda.');
-        return;
-      }
 
       const btn = document.getElementById('syncBtn');
       btn.disabled = true;
@@ -619,10 +610,6 @@
       if (!currentUser) return;
       if (!navigator.onLine) {
         document.getElementById('diffStatus').textContent = 'Tidak ada sinyal. Cek Selisih membutuhkan koneksi internet.';
-        return;
-      }
-      if (!API_URL || API_URL.includes('URL_WEB_APP')) {
-        document.getElementById('diffStatus').textContent = 'API_URL belum diisi URL Web App Apps Script Anda.';
         return;
       }
 
@@ -666,7 +653,6 @@
         ? `<tr>
              <th>PLU</th>
              <th>DESC</th>
-             <th class="num">FISIK</th>
              <th>REEFER</th>
            </tr>`
         : `<tr>
@@ -679,12 +665,11 @@
            </tr>`;
 
       document.getElementById('diffBody').innerHTML = items.map(it => {
-        const reeferText = it.reeferBreakdown || '';
+        const reeferText = it.reeferInfo || '-';
         if (isPickerView) {
           return `<tr>
             <td>${it.plu || ''}</td>
             <td>${it.desc || ''}</td>
-            <td class="num">${it.fisik ?? 0}</td>
             <td>${reeferText}</td>
           </tr>`;
         }
@@ -699,7 +684,7 @@
       }).join('');
 
       document.getElementById('diffStatus').textContent =
-        `Menampilkan ${items.length} item untuk role ${currentUser.role}${isPickerView ? ' (tampilan terbatas)' : ''}.`;
+        `Menampilkan ${items.length} item untuk role ${currentUser.role}${isPickerView ? ' (tampilan terbatas untuk PICKER)' : ''}.`;
     }
   </script>
 </body>
