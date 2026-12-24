@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#111111" />
-    <link rel="manifest" href="manifest.json" />
+  <link rel="manifest" href="manifest.json" />
   <title>Scanner &amp; Selisih SO Fresh Food Lombok</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
@@ -142,7 +142,7 @@
     .hint {
       font-size: 11px;
       color: #555;
-      margin-top: 3px;
+      margin-top: 4px;
     }
     table {
       width: 100%;
@@ -246,9 +246,9 @@
             <button type="button" class="btn-light" style="flex:1" onclick="stopCamera()">Matikan Kamera</button>
           </div>
           <div>
-            <label for="kodeInput">Kode Barcode / PLU</label>
+            <label for="kodeInput">Kode Barcode (PCS / CARTON) / PLU</label>
             <input type="text" id="kodeInput" placeholder="Hasil scan barcode batang/QR atau ketik PLU manual" oninput="previewMatchedMasterItem()" />
-            <div id="matchedItemInfo" class="hint">Cocokkan otomatis dengan Master Item bila sudah diisi.</div>
+            <div id="matchedItemInfo" class="hint">Scan barcode PCS / CARTON atau ketik PLU untuk melihat nama item.</div>
           </div>
         </div>
 
@@ -447,8 +447,8 @@
               <input type="text" id="miPlu" placeholder="Atau ketik PLU manual" style="margin-top:6px;" />
             </div>
             <div>
-              <label for="miBarcode">Barcode</label>
-              <input type="text" id="miBarcode" placeholder="Scan atau ketik barcode" />
+              <label for="miBarcode">Barcode (pisahkan koma jika ada PCS &amp; CARTON)</label>
+              <input type="text" id="miBarcode" placeholder="cth: 899123..., 1899123..." />
             </div>
           </div>
           <div class="grid-2">
@@ -773,24 +773,50 @@
     function findMasterItemByCode(code) {
       const clean = String(code || '').trim().toLowerCase();
       if (!clean) return null;
-      return masterItemsList.find(it =>
-        String(it.barcode || '').trim().toLowerCase() === clean ||
-        String(it.plu || '').trim().toLowerCase() === clean
-      ) || null;
+      return masterItemsList.find(it => {
+        const pluMatch = String(it.plu || '').trim().toLowerCase() === clean;
+        const bcList = String(it.barcode || '')
+          .split(',')
+          .map(b => b.trim().toLowerCase())
+          .filter(Boolean);
+        return pluMatch || bcList.includes(clean);
+      }) || null;
     }
 
     function previewMatchedMasterItem() {
       const code = document.getElementById('kodeInput').value.trim();
       const infoEl = document.getElementById('matchedItemInfo');
       if (!code) {
-        infoEl.textContent = 'Cocokkan otomatis dengan Master Item bila sudah diisi.';
+        infoEl.className = 'hint';
+        infoEl.style.background = '';
+        infoEl.style.color = '';
+        infoEl.style.padding = '';
+        infoEl.style.borderRadius = '';
+        infoEl.style.border = '';
+        infoEl.style.fontSize = '';
+        infoEl.textContent = 'Scan barcode PCS / CARTON atau ketik PLU untuk melihat nama item.';
         return;
       }
+
       const match = findMasterItemByCode(code);
       if (match) {
-        infoEl.innerHTML = `Master cocok → PLU: <b>${match.plu}</b> | ${match.desc} (${match.supplier || '-'})`;
+        infoEl.className = '';
+        infoEl.style.background = '#e8f5e9';
+        infoEl.style.color = '#1b5e20';
+        infoEl.style.padding = '8px 10px';
+        infoEl.style.borderRadius = '6px';
+        infoEl.style.border = '1px solid #81c784';
+        infoEl.style.fontSize = '13px';
+        infoEl.innerHTML = `✅ <b>${match.desc}</b><br/>PLU: <b>${match.plu}</b> | Isi/CRT (C2): <b>${match.c2 || 1}</b> | ${match.supplier || '-'}`;
       } else {
-        infoEl.textContent = 'Belum ada di cache Master Item (tetap bisa disimpan & diproses di server).';
+        infoEl.className = '';
+        infoEl.style.background = '#fff3e0';
+        infoEl.style.color = '#e65100';
+        infoEl.style.padding = '8px 10px';
+        infoEl.style.borderRadius = '6px';
+        infoEl.style.border = '1px solid #ffb74d';
+        infoEl.style.fontSize = '12px';
+        infoEl.innerHTML = `⚠️ Barcode/PLU <b>${code}</b> belum ada di Master Item (tetap bisa disimpan).`;
       }
     }
 
@@ -815,7 +841,7 @@
           document.getElementById('kodeInput').value = cleanCode;
           previewMatchedMasterItem();
           document.getElementById('crtInput').focus();
-          setMsg(`Terbaca: ${cleanCode}. Isi Reefer, CRT, dan PCS.`);
+          setMsg(`Terbaca: ${cleanCode}. Cek nama item, lalu isi Reefer, CRT, dan PCS.`);
         },
         () => {}
       ).then(() => {
@@ -1429,6 +1455,7 @@
           masterItemsList = res.items;
           localStorage.setItem(MASTER_ITEMS_CACHE_KEY, JSON.stringify(masterItemsList));
           renderMasterItemTable();
+          previewMatchedMasterItem();
           if (!silent) el.textContent = `Memuat ${masterItemsList.length} master item.`;
         }
       })
@@ -1639,7 +1666,8 @@
       .then(r => r.json())
       .then(() => loadAccounts());
     }
-        if ('serviceWorker' in navigator) {
+
+    if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
