@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#111111" />
+    <link rel="manifest" href="manifest.json" />
   <title>Scanner &amp; Selisih SO Fresh Food Lombok</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
@@ -1637,6 +1638,11 @@
       })
       .then(r => r.json())
       .then(() => loadAccounts());
+    }
+        if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
     }
   </script>
 </body>
