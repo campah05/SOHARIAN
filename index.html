@@ -16,7 +16,7 @@
       color: #111;
     }
     .wrap {
-      max-width: 560px;
+      max-width: 640px;
       margin: 0 auto;
     }
     .card {
@@ -50,9 +50,13 @@
     }
     .tabs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
       margin-bottom: 12px;
+    }
+    .tab-btn {
+      padding: 9px 6px;
+      font-size: 13px;
     }
     .tab-btn.active {
       background: #111;
@@ -91,12 +95,13 @@
       font-weight: bold;
       margin-bottom: 4px;
     }
-    input, select, button {
+    input, select, button, textarea {
       width: 100%;
       padding: 10px;
-      font-size: 15px;
+      font-size: 14px;
       border-radius: 8px;
       border: 1px solid #bbb;
+      font-family: Arial, sans-serif;
     }
     button {
       font-weight: bold;
@@ -160,18 +165,33 @@
 <body>
   <div class="wrap">
     <!-- HALAMAN LOGIN -->
-    <div id="loginCard" class="card" style="margin-top: 24px;">
+    <div id="loginCard" class="card" style="margin-top: 20px;">
       <h2>Login Scanner SO</h2>
       <p class="hint" style="margin-bottom: 12px;">
-        Login saat ada sinyal. Sesi tersimpan di HP agar tetap bisa scan &amp; input di dalam reefer.
+        Login saat ada sinyal. Bisa simpan password untuk login cepat berikutnya.
       </p>
+
+      <div id="savedCredBox" class="card hidden" style="background:#f8f9fa; padding:10px; margin-bottom:12px;">
+        <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span style="font-size:12px;">Akun tersimpan: <b id="savedCredLabel">-</b></span>
+          <button type="button" class="btn-light" style="width:auto; padding:4px 8px; font-size:11px;" onclick="clearSavedCreds()">Hapus</button>
+        </div>
+        <button type="button" class="btn-green" onclick="quickLoginSaved()">Login Cepat Akun Tersimpan</button>
+      </div>
+
       <div style="margin-bottom: 10px;">
         <label for="loginUsername">Username / ID</label>
         <input type="text" id="loginUsername" placeholder="Masukkan username" />
       </div>
-      <div style="margin-bottom: 12px;">
+      <div style="margin-bottom: 10px;">
         <label for="loginPassword">Password</label>
         <input type="password" id="loginPassword" placeholder="Masukkan password" onkeydown="if(event.key==='Enter') handleLogin()" />
+      </div>
+      <div style="margin-bottom: 12px;">
+        <label style="display:flex; align-items:center; gap:8px; font-weight:normal; cursor:pointer;">
+          <input type="checkbox" id="savePasswordChk" style="width:auto;" checked />
+          <span>Simpan username &amp; password di HP ini</span>
+        </label>
       </div>
       <button type="button" id="loginBtn" class="btn-dark" onclick="handleLogin()">Masuk</button>
       <div id="loginMsg" class="status hidden"></div>
@@ -212,6 +232,7 @@
       <div class="tabs">
         <button type="button" id="tabScanBtn" class="btn-light tab-btn active" onclick="switchTab('scan')">Scan &amp; Input</button>
         <button type="button" id="tabDiffBtn" class="btn-light tab-btn" onclick="switchTab('diff')">Cek Selisih</button>
+        <button type="button" id="tabAdminBtn" class="btn-light tab-btn" onclick="switchTab('admin')">OH &amp; Master</button>
       </div>
 
       <!-- TAB 1: SCAN & INPUT -->
@@ -225,7 +246,8 @@
           </div>
           <div>
             <label for="kodeInput">Kode Barcode / PLU</label>
-            <input type="text" id="kodeInput" placeholder="Hasil scan atau ketik PLU manual" />
+            <input type="text" id="kodeInput" placeholder="Hasil scan atau ketik PLU manual" oninput="previewMatchedMasterItem()" />
+            <div id="matchedItemInfo" class="hint">Cocokkan otomatis dengan Master Item bila sudah diisi.</div>
           </div>
         </div>
 
@@ -284,12 +306,65 @@
         </div>
       </div>
 
-      <!-- TAB 2: CEK SELISIH (SESUAI ROLE) -->
+      <!-- TAB 2: CEK SELISIH -->
       <div id="diffView" class="hidden">
         <div class="card">
-          <h3>Cek Selisih (Perlu Sinyal)</h3>
-          <button type="button" id="loadDiffBtn" class="btn-dark" onclick="loadDiscrepancies()">Muat Selisih Sesuai Role</button>
-          <div id="diffStatus" class="status">Pilih Tanggal &amp; Jenis SO di atas, lalu klik Muat Selisih.</div>
+          <h3>Cek Selisih per Supplier</h3>
+          <div class="grid-2">
+            <div>
+              <label for="supplierFilterSelect">Filter Supplier</label>
+              <select id="supplierFilterSelect" onchange="if(lastDiffLoadedOnce) loadDiscrepancies()">
+                <option value="ALL">SEMUA SUPPLIER</option>
+              </select>
+            </div>
+            <div style="display:flex; align-items:flex-end;">
+              <button type="button" id="loadDiffBtn" class="btn-dark" onclick="loadDiscrepancies()">Muat Selisih</button>
+            </div>
+          </div>
+          <div class="row" style="margin-bottom:0;">
+            <button type="button" class="btn-green" onclick="downloadDiffImage()">Download Gambar Selisih (PNG)</button>
+          </div>
+          <div id="diffStatus" class="status">Pilih Tanggal, Jenis SO, &amp; Supplier, lalu klik Muat Selisih.</div>
+        </div>
+
+        <div id="editDiffBox" class="card hidden">
+          <h3>Edit / Tambah Qty Selisih</h3>
+          <div class="grid-3">
+            <div>
+              <label for="editPlu">PLU</label>
+              <input type="text" id="editPlu" readonly />
+            </div>
+            <div>
+              <label for="editReefer">REEFER</label>
+              <select id="editReefer">
+                <option value="R1">R1</option>
+                <option value="R2">R2</option>
+                <option value="R3">R3</option>
+                <option value="R4">R4</option>
+                <option value="R5">R5</option>
+                <option value="R6">R6</option>
+              </select>
+            </div>
+            <div>
+              <label for="editCrt">CRT (bisa rumus)</label>
+              <input type="text" id="editCrt" value="0" placeholder="cth: 2*12+1" />
+            </div>
+          </div>
+          <div style="margin-bottom: 10px;">
+            <label for="editPcs">PCS (bisa rumus)</label>
+            <input type="text" id="editPcs" value="0" placeholder="cth: 3+2" />
+          </div>
+          <div style="margin-bottom: 12px;">
+            <label style="display:flex; align-items:center; gap:8px; font-weight:normal; cursor:pointer;">
+              <input type="checkbox" id="replaceExistingDiff" style="width:auto;" />
+              <span>Ganti total angka di reefer ini (jangan dijumlahkan ke input sebelumnya)</span>
+            </label>
+          </div>
+          <div class="row" style="margin-bottom:0;">
+            <button type="button" id="saveEditDiffBtn" class="btn-green" style="flex:1;" onclick="saveEditedDiff()">Simpan Perubahan</button>
+            <button type="button" class="btn-light" style="flex:1;" onclick="closeEditDiff()">Batal</button>
+          </div>
+          <div id="editDiffMsg" class="status hidden"></div>
         </div>
 
         <div class="card">
@@ -299,12 +374,180 @@
               <thead id="diffHead">
                 <tr>
                   <th>PLU</th>
-                  <th>DESC</th>
-                  <th class="num">FISIK</th>
+                  <th>SUPPLIER / DESC</th>
                   <th>REEFER</th>
+                  <th>AKSI</th>
                 </tr>
               </thead>
               <tbody id="diffBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: UPLOAD OH, HAPUS INPUTAN, MASTER ITEM & MASTER ACCOUNT -->
+      <div id="adminView" class="hidden">
+        <!-- UPLOAD OH -->
+        <div class="card" id="uploadOhCard">
+          <h3>Upload Data OH (CSV)</h3>
+          <div class="grid-2">
+            <div>
+              <label for="ohDateInput">Tanggal OH</label>
+              <input type="date" id="ohDateInput" />
+            </div>
+            <div>
+              <label for="ohFileInput">Pilih File CSV</label>
+              <input type="file" id="ohFileInput" accept=".csv,text/csv" onchange="handleOhFileSelected(event)" />
+            </div>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label for="ohCsvText">Atau Tempel Isi CSV</label>
+            <textarea id="ohCsvText" rows="3" placeholder="Tempel baris CSV OH di sini bila tidak pilih file..."></textarea>
+          </div>
+          <button type="button" id="uploadOhBtn" class="btn-dark" onclick="uploadOhSubmit()">Upload OH &amp; Sinkronkan Sheet SO</button>
+          <div id="uploadOhMsg" class="status hidden"></div>
+        </div>
+
+        <!-- HAPUS INPUTAN KHUSUS OFFICER / COORDINATOR -->
+        <div class="card" id="clearInputsCard">
+          <h3>Hapus Inputan (Khusus OFFICER)</h3>
+          <div class="grid-2">
+            <div>
+              <label for="clearReeferSelect">Scope Reefer</label>
+              <select id="clearReeferSelect">
+                <option value="ALL">SEMUA REEFER (ALL)</option>
+                <option value="R1">R1</option>
+                <option value="R2">R2</option>
+                <option value="R3">R3</option>
+                <option value="R4">R4</option>
+                <option value="R5">R5</option>
+                <option value="R6">R6</option>
+              </select>
+            </div>
+            <div>
+              <label for="clearPluInput">PLU Tertentu (Opsional)</label>
+              <input type="text" id="clearPluInput" placeholder="Kosongkan untuk semua PLU" />
+            </div>
+          </div>
+          <button type="button" id="clearInputsBtn" class="btn-red" onclick="clearInputsSubmit()">Hapus Inputan Sesuai Tanggal &amp; Jenis SO</button>
+          <div id="clearInputsMsg" class="status hidden"></div>
+        </div>
+
+        <!-- MASTER DATA ITEM & BARCODE -->
+        <div class="card" id="masterItemCard">
+          <h3>Master Data Item &amp; Barcode</h3>
+          <input type="hidden" id="miRow" value="" />
+          <div class="grid-2">
+            <div>
+              <label for="miBarcode">Barcode</label>
+              <input type="text" id="miBarcode" placeholder="Scan atau ketik barcode" />
+            </div>
+            <div>
+              <label for="miPlu">PLU</label>
+              <input type="text" id="miPlu" placeholder="Kode PLU" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label for="miDesc">Deskripsi (DESC)</label>
+              <input type="text" id="miDesc" placeholder="Nama / deskripsi barang" />
+            </div>
+            <div>
+              <label for="miSupplier">Supplier</label>
+              <input type="text" id="miSupplier" placeholder="Nama supplier" />
+            </div>
+          </div>
+          <div class="grid-3">
+            <div>
+              <label for="miC2">C2 (Isi/CRT)</label>
+              <input type="number" id="miC2" value="1" min="1" />
+            </div>
+            <div>
+              <label for="miAvg">AVG (Harga)</label>
+              <input type="number" id="miAvg" value="0" step="0.01" />
+            </div>
+            <div>
+              <label for="miLokasi">Lokasi (R/F/B)</label>
+              <input type="text" id="miLokasi" placeholder="cth: R1 / F1 / B1" />
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" id="saveMiBtn" class="btn-green" style="flex:1;" onclick="saveMasterItemSubmit()">Simpan Master Item</button>
+            <button type="button" class="btn-light" style="flex:1;" onclick="resetMasterItemForm()">Reset Form</button>
+            <button type="button" class="btn-dark" style="flex:1;" onclick="loadMasterItems()">Refresh Daftar</button>
+          </div>
+          <div id="masterItemMsg" class="status hidden"></div>
+          <div style="overflow-x:auto; margin-top:8px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>BARCODE</th>
+                  <th>PLU</th>
+                  <th>DESC</th>
+                  <th>SUPPLIER</th>
+                  <th>AKSI</th>
+                </tr>
+              </thead>
+              <tbody id="masterItemBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- MASTER ACCOUNT -->
+        <div class="card" id="masterAccountCard">
+          <h3>Master Account (OFFICER / COORDINATOR)</h3>
+          <input type="hidden" id="accRow" value="" />
+          <div class="grid-2">
+            <div>
+              <label for="accUsername">Username</label>
+              <input type="text" id="accUsername" placeholder="Username login" />
+            </div>
+            <div>
+              <label for="accPassword">Password</label>
+              <input type="text" id="accPassword" placeholder="Password" />
+            </div>
+          </div>
+          <div class="grid-3">
+            <div>
+              <label for="accNama">Nama</label>
+              <input type="text" id="accNama" placeholder="Nama lengkap" />
+            </div>
+            <div>
+              <label for="accRole">Role</label>
+              <select id="accRole">
+                <option value="PICKER">PICKER</option>
+                <option value="OFFICER">OFFICER</option>
+                <option value="COORDINATOR">COORDINATOR</option>
+                <option value="ADMIN">ADMIN</option>
+                <option value="COW">COW</option>
+              </select>
+            </div>
+            <div>
+              <label for="accStatus">Status</label>
+              <select id="accStatus">
+                <option value="AKTIF">AKTIF</option>
+                <option value="NONAKTIF">NONAKTIF</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" id="saveAccBtn" class="btn-green" style="flex:1;" onclick="saveAccountSubmit()">Simpan Akun</button>
+            <button type="button" class="btn-light" style="flex:1;" onclick="resetAccountForm()">Reset</button>
+            <button type="button" class="btn-dark" style="flex:1;" onclick="loadAccounts()">Muat Akun</button>
+          </div>
+          <div id="accountMsg" class="status hidden"></div>
+          <div style="overflow-x:auto; margin-top:8px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>USERNAME</th>
+                  <th>NAMA</th>
+                  <th>ROLE</th>
+                  <th>STATUS</th>
+                  <th>AKSI</th>
+                </tr>
+              </thead>
+              <tbody id="accountBody"></tbody>
             </table>
           </div>
         </div>
@@ -316,20 +559,32 @@
     const API_URL = 'https://script.google.com/macros/s/AKfycbwST_rLuXyDzCwzx3OWJCtpuxjO9YPB1t79Yqf-1db_E9P3FOvE2fZdGYguNigLlrZC/exec';
 
     const USER_STORAGE_KEY = 'PWA_SO_USER_V1';
+    const CRED_STORAGE_KEY = 'PWA_SO_SAVED_CRED_V1';
     const QUEUE_STORAGE_KEY = 'PWA_SO_QUEUE_V1';
+    const MASTER_ITEMS_CACHE_KEY = 'PWA_SO_MASTER_ITEMS_V1';
 
     let currentUser = null;
     let html5QrCode = null;
     let isRunning = false;
     let lastCode = '';
     let lastScanAt = 0;
+    let lastDiffItems = [];
+    let lastDiffRes = null;
+    let lastDiffLoadedOnce = false;
+    let masterItemsList = [];
+    let accountsList = [];
 
     (function init() {
       const now = new Date();
       const yyyy = now.getFullYear();
       const mm = String(now.getMonth() + 1).padStart(2, '0');
       const dd = String(now.getDate()).padStart(2, '0');
-      document.getElementById('tanggalInput').value = `${yyyy}-${mm}-${dd}`;
+      const todayStr = `${yyyy}-${mm}-${dd}`;
+      document.getElementById('tanggalInput').value = todayStr;
+      document.getElementById('ohDateInput').value = todayStr;
+
+      masterItemsList = getCachedMasterItems();
+      renderSavedCredBox();
 
       const savedUser = getSavedUser();
       if (savedUser && savedUser.username) {
@@ -348,6 +603,41 @@
       }
     }
 
+    function getSavedCreds() {
+      try {
+        const raw = localStorage.getItem(CRED_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function renderSavedCredBox() {
+      const cred = getSavedCreds();
+      const box = document.getElementById('savedCredBox');
+      if (cred && cred.username && cred.password) {
+        document.getElementById('savedCredLabel').textContent = cred.username;
+        document.getElementById('loginUsername').value = cred.username;
+        document.getElementById('loginPassword').value = cred.password;
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function clearSavedCreds() {
+      localStorage.removeItem(CRED_STORAGE_KEY);
+      renderSavedCredBox();
+    }
+
+    function quickLoginSaved() {
+      const cred = getSavedCreds();
+      if (!cred || !cred.username || !cred.password) return;
+      document.getElementById('loginUsername').value = cred.username;
+      document.getElementById('loginPassword').value = cred.password;
+      handleLogin();
+    }
+
     function showLoginMsg(text) {
       const el = document.getElementById('loginMsg');
       el.classList.remove('hidden');
@@ -357,16 +647,33 @@
     function showApp() {
       document.getElementById('loginCard').classList.add('hidden');
       document.getElementById('appArea').classList.remove('hidden');
-      document.getElementById('userBadge').textContent = `${currentUser.nama} (${currentUser.role})`;
+      const role = String(currentUser.role || '').toUpperCase();
+      document.getElementById('userBadge').textContent = `${currentUser.nama} (${role})`;
+
+      const isOfficerAdmin = ['OFFICER', 'COORDINATOR'].includes(role);
+      const canMasterItem = ['OFFICER', 'COW', 'ADMIN', 'COORDINATOR'].includes(role);
+      const canUploadOh = ['COW', 'ADMIN', 'OFFICER', 'COORDINATOR'].includes(role);
+
+      document.getElementById('uploadOhCard').classList.toggle('hidden', !canUploadOh);
+      document.getElementById('clearInputsCard').classList.toggle('hidden', !isOfficerAdmin);
+      document.getElementById('masterItemCard').classList.toggle('hidden', !canMasterItem);
+      document.getElementById('masterAccountCard').classList.toggle('hidden', !isOfficerAdmin);
+
+      if (canMasterItem && navigator.onLine) {
+        loadMasterItems(true);
+      }
     }
 
     function switchTab(tab) {
-      const isScan = tab === 'scan';
-      document.getElementById('scanView').classList.toggle('hidden', !isScan);
-      document.getElementById('diffView').classList.toggle('hidden', isScan);
-      document.getElementById('tabScanBtn').classList.toggle('active', isScan);
-      document.getElementById('tabDiffBtn').classList.toggle('active', !isScan);
-      if (!isScan && isRunning) {
+      document.getElementById('scanView').classList.toggle('hidden', tab !== 'scan');
+      document.getElementById('diffView').classList.toggle('hidden', tab !== 'diff');
+      document.getElementById('adminView').classList.toggle('hidden', tab !== 'admin');
+
+      document.getElementById('tabScanBtn').classList.toggle('active', tab === 'scan');
+      document.getElementById('tabDiffBtn').classList.toggle('active', tab === 'diff');
+      document.getElementById('tabAdminBtn').classList.toggle('active', tab === 'admin');
+
+      if (tab !== 'scan' && isRunning) {
         stopCamera();
       }
     }
@@ -374,6 +681,8 @@
     function handleLogin() {
       const username = document.getElementById('loginUsername').value.trim();
       const password = document.getElementById('loginPassword').value.trim();
+      const savePass = document.getElementById('savePasswordChk').checked;
+
       if (!username || !password) {
         showLoginMsg('Username dan password wajib diisi.');
         return;
@@ -394,6 +703,10 @@
         if (res && res.success && res.user) {
           currentUser = res.user;
           localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(currentUser));
+          if (savePass) {
+            localStorage.setItem(CRED_STORAGE_KEY, JSON.stringify({ username, password }));
+            renderSavedCredBox();
+          }
           showApp();
         } else {
           showLoginMsg((res && res.message) || 'Login gagal.');
@@ -411,6 +724,7 @@
       localStorage.removeItem(USER_STORAGE_KEY);
       document.getElementById('appArea').classList.add('hidden');
       document.getElementById('loginCard').classList.remove('hidden');
+      renderSavedCredBox();
     }
 
     function evalRumus(raw) {
@@ -439,10 +753,44 @@
       document.getElementById('msgBox').textContent = text;
     }
 
+    function getCachedMasterItems() {
+      try {
+        const raw = localStorage.getItem(MASTER_ITEMS_CACHE_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function findMasterItemByCode(code) {
+      const clean = String(code || '').trim().toLowerCase();
+      if (!clean) return null;
+      return masterItemsList.find(it =>
+        String(it.barcode || '').trim().toLowerCase() === clean ||
+        String(it.plu || '').trim().toLowerCase() === clean
+      ) || null;
+    }
+
+    function previewMatchedMasterItem() {
+      const code = document.getElementById('kodeInput').value.trim();
+      const infoEl = document.getElementById('matchedItemInfo');
+      if (!code) {
+        infoEl.textContent = 'Cocokkan otomatis dengan Master Item bila sudah diisi.';
+        return;
+      }
+      const match = findMasterItemByCode(code);
+      if (match) {
+        infoEl.innerHTML = `Master cocok → PLU: <b>${match.plu}</b> | ${match.desc} (${match.supplier || '-'})`;
+      } else {
+        infoEl.textContent = 'Belum ada di cache Master Item (tetap bisa disimpan & diproses di server).';
+      }
+    }
+
     function startCamera() {
       if (isRunning) return;
       if (typeof Html5Qrcode === 'undefined') {
-        setMsg('Library kamera belum termuat. Ketik PLU manual.');
+        setMsg('Library kamera belum termuat. Ketik PLU/Barcode manual.');
         return;
       }
       if (!html5QrCode) {
@@ -456,9 +804,11 @@
           if (decodedText === lastCode && now - lastScanAt < 1500) return;
           lastCode = decodedText;
           lastScanAt = now;
-          document.getElementById('kodeInput').value = decodedText.trim();
+          const cleanCode = decodedText.trim();
+          document.getElementById('kodeInput').value = cleanCode;
+          previewMatchedMasterItem();
           document.getElementById('crtInput').focus();
-          setMsg(`Terbaca: ${decodedText.trim()}. Isi Reefer, CRT, dan PCS.`);
+          setMsg(`Terbaca: ${cleanCode}. Isi Reefer, CRT, dan PCS.`);
         },
         () => {}
       ).then(() => {
@@ -518,7 +868,7 @@
       const tanggal = document.getElementById('tanggalInput').value;
       const jenisSO = document.getElementById('jenisSOInput').value;
       const reefer = document.getElementById('reeferInput').value;
-      const plu = document.getElementById('kodeInput').value.trim();
+      const rawCode = document.getElementById('kodeInput').value.trim();
       const crt = evalRumus(document.getElementById('crtInput').value);
       const pcs = evalRumus(document.getElementById('pcsInput').value);
 
@@ -526,7 +876,7 @@
         setMsg('Tanggal SO wajib diisi.');
         return;
       }
-      if (!plu) {
+      if (!rawCode) {
         setMsg('Kode Barcode / PLU masih kosong.');
         return;
       }
@@ -534,6 +884,9 @@
         setMsg('Isi CRT atau PCS minimal lebih dari 0.');
         return;
       }
+
+      const match = findMasterItemByCode(rawCode);
+      const finalPlu = match && match.plu ? match.plu : rawCode;
 
       const payload = {
         syncId: `PWA_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -543,9 +896,12 @@
         userRole: currentUser.role,
         userName: currentUser.nama,
         entries: [{
-          plu,
-          desc: '',
-          klp: '',
+          plu: finalPlu,
+          desc: match ? match.desc : '',
+          klp: match && match.supplier ? `${match.supplier} | ${match.c2 || 1} | ITEM` : '',
+          c2: match ? match.c2 : undefined,
+          avg: match ? match.avg : undefined,
+          lokasi: match ? match.lokasi : undefined,
           crt,
           pcs
         }]
@@ -558,9 +914,10 @@
       document.getElementById('kodeInput').value = '';
       document.getElementById('crtInput').value = '0';
       document.getElementById('pcsInput').value = '0';
+      previewMatchedMasterItem();
       updateFormulaPreview();
       document.getElementById('kodeInput').focus();
-      setMsg(`Tersimpan di HP: ${plu} (${reefer}) | CRT: ${crt}, PCS: ${pcs}`);
+      setMsg(`Tersimpan di HP: ${finalPlu} (${reefer}) | CRT: ${crt}, PCS: ${pcs}`);
     }
 
     function syncToServer() {
@@ -615,9 +972,10 @@
 
       const tanggal = document.getElementById('tanggalInput').value;
       const jenisSO = document.getElementById('jenisSOInput').value;
+      const supplier = document.getElementById('supplierFilterSelect').value || 'ALL';
       const btn = document.getElementById('loadDiffBtn');
       btn.disabled = true;
-      document.getElementById('diffStatus').textContent = 'Memuat data selisih sesuai role...';
+      document.getElementById('diffStatus').textContent = 'Memuat data selisih...';
 
       fetch(API_URL, {
         method: 'POST',
@@ -626,6 +984,7 @@
           action: 'diff',
           tanggal,
           jenisSO,
+          supplier,
           userRole: currentUser.role
         })
       })
@@ -637,6 +996,9 @@
           document.getElementById('diffBody').innerHTML = '';
           return;
         }
+        lastDiffLoadedOnce = true;
+        lastDiffRes = res;
+        populateSupplierDropdown(res.suppliers || [], supplier);
         renderDiffTable(res);
       })
       .catch(err => {
@@ -645,46 +1007,585 @@
       });
     }
 
+    function populateSupplierDropdown(suppliers, currentVal) {
+      const sel = document.getElementById('supplierFilterSelect');
+      const prev = currentVal || 'ALL';
+      let html = '<option value="ALL">SEMUA SUPPLIER</option>';
+      suppliers.forEach(sup => {
+        const esc = String(sup).replace(/"/g, '&quot;');
+        html += `<option value="${esc}">${sup}</option>`;
+      });
+      sel.innerHTML = html;
+      const exists = Array.from(sel.options).some(o => o.value === prev);
+      sel.value = exists ? prev : 'ALL';
+    }
+
+    function extractFirstReeferCode(reeferText) {
+      const match = String(reeferText || '').toUpperCase().match(/\bR[1-6]\b/);
+      return match ? match[0] : 'R1';
+    }
+
+    function openEditDiff(idx) {
+      const item = lastDiffItems[idx];
+      if (!item) return;
+
+      document.getElementById('editPlu').value = item.plu || '';
+      document.getElementById('editReefer').value = extractFirstReeferCode(item.reeferInfo);
+      document.getElementById('editCrt').value = '0';
+      document.getElementById('editPcs').value = '0';
+      document.getElementById('replaceExistingDiff').checked = false;
+
+      const msgEl = document.getElementById('editDiffMsg');
+      msgEl.classList.add('hidden');
+      msgEl.textContent = '';
+
+      document.getElementById('editDiffBox').classList.remove('hidden');
+      document.getElementById('editCrt').focus();
+      document.getElementById('editDiffBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function closeEditDiff() {
+      document.getElementById('editDiffBox').classList.add('hidden');
+    }
+
+    function saveEditedDiff() {
+      if (!currentUser) return;
+      if (!navigator.onLine) {
+        const msgEl = document.getElementById('editDiffMsg');
+        msgEl.classList.remove('hidden');
+        msgEl.textContent = 'Tidak ada sinyal. Edit selisih langsung membutuhkan koneksi internet.';
+        return;
+      }
+
+      const tanggal = document.getElementById('tanggalInput').value;
+      const jenisSO = document.getElementById('jenisSOInput').value;
+      const plu = document.getElementById('editPlu').value.trim();
+      const reefer = document.getElementById('editReefer').value;
+      const crt = evalRumus(document.getElementById('editCrt').value);
+      const pcs = evalRumus(document.getElementById('editPcs').value);
+      const replaceExisting = document.getElementById('replaceExistingDiff').checked;
+
+      if (!plu) return;
+      if (!replaceExisting && crt === 0 && pcs === 0) {
+        const msgEl = document.getElementById('editDiffMsg');
+        msgEl.classList.remove('hidden');
+        msgEl.textContent = 'Isi CRT atau PCS minimal lebih dari 0 untuk menambah qty.';
+        return;
+      }
+
+      const btn = document.getElementById('saveEditDiffBtn');
+      const msgEl = document.getElementById('editDiffMsg');
+      btn.disabled = true;
+      msgEl.classList.remove('hidden');
+      msgEl.textContent = 'Menyimpan perubahan ke Google Sheets...';
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'edit_diff',
+          tanggal,
+          jenisSO,
+          userRole: currentUser.role,
+          plu,
+          reefer,
+          crt,
+          pcs,
+          replaceExisting
+        })
+      })
+      .then(r => r.json())
+      .then(res => {
+        btn.disabled = false;
+        if (!res || !res.success) {
+          msgEl.textContent = (res && res.message) || 'Gagal menyimpan perubahan.';
+          return;
+        }
+        msgEl.textContent = res.message || 'Perubahan tersimpan.';
+        closeEditDiff();
+        loadDiscrepancies();
+      })
+      .catch(err => {
+        btn.disabled = false;
+        msgEl.textContent = 'Error menyimpan edit: ' + err;
+      });
+    }
+
     function renderDiffTable(res) {
       const items = Array.isArray(res.items) ? res.items : [];
+      lastDiffItems = items;
       const isPickerView = Boolean(res.isPickerView);
 
       document.getElementById('diffHead').innerHTML = isPickerView
         ? `<tr>
              <th>PLU</th>
-             <th>DESC</th>
+             <th>SUPPLIER / DESC</th>
              <th>REEFER</th>
+             <th>AKSI</th>
            </tr>`
         : `<tr>
              <th>PLU</th>
-             <th>DESC</th>
+             <th>SUPPLIER / DESC</th>
              <th class="num">OH GS</th>
              <th class="num">FISIK</th>
              <th class="num">SELISIH</th>
              <th>REEFER</th>
+             <th>AKSI</th>
            </tr>`;
 
-      document.getElementById('diffBody').innerHTML = items.map(it => {
+      document.getElementById('diffBody').innerHTML = items.map((it, idx) => {
         const reeferText = it.reeferInfo || '-';
+        const supDesc = `<b>${it.supplier || '-'}</b><br/><small>${it.desc || ''}</small>`;
+        const aksiBtn = `<button type="button" class="btn-light" style="padding:4px 8px; font-size:11px;" onclick="openEditDiff(${idx})">Edit</button>`;
+
         if (isPickerView) {
           return `<tr>
             <td>${it.plu || ''}</td>
-            <td>${it.desc || ''}</td>
+            <td>${supDesc}</td>
             <td>${reeferText}</td>
+            <td>${aksiBtn}</td>
           </tr>`;
         }
         return `<tr>
           <td>${it.plu || ''}</td>
-          <td>${it.desc || ''}</td>
+          <td>${supDesc}</td>
           <td class="num">${it.ohGs ?? 0}</td>
           <td class="num">${it.fisik ?? 0}</td>
           <td class="num"><b>${it.selisih ?? 0}</b></td>
           <td>${reeferText}</td>
+          <td>${aksiBtn}</td>
         </tr>`;
       }).join('');
 
+      const supVal = document.getElementById('supplierFilterSelect').value || 'ALL';
+      const sumText = isPickerView
+        ? ' (qty selisih disembunyikan untuk PICKER)'
+        : ` | Total Selisih: ${res.sumSelisih ?? 0}`;
       document.getElementById('diffStatus').textContent =
-        `Menampilkan ${items.length} item untuk role ${currentUser.role}${isPickerView ? ' (tampilan terbatas untuk PICKER)' : ''}.`;
+        `Menampilkan ${items.length} item [${supVal}] untuk role ${currentUser.role}${sumText}.`;
+    }
+
+    function downloadDiffImage() {
+      if (!lastDiffItems || lastDiffItems.length === 0) {
+        alert('Muat data selisih terlebih dahulu sebelum mengunduh gambar.');
+        return;
+      }
+
+      const tanggal = document.getElementById('tanggalInput').value;
+      const jenisSO = document.getElementById('jenisSOInput').value;
+      const supplier = document.getElementById('supplierFilterSelect').value || 'ALL';
+      const isPickerView = Boolean(lastDiffRes && lastDiffRes.isPickerView);
+
+      const rowsToDraw = lastDiffItems.slice(0, 60);
+      const rowH = 28;
+      const headerH = 88;
+      const width = isPickerView ? 780 : 940;
+      const height = headerH + (rowsToDraw.length + 1) * rowH + 24;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.fillStyle = '#111111';
+      ctx.fillRect(0, 0, width, 62);
+      ctx.fillStyle = '#ffeb3b';
+      ctx.font = 'bold 18px Arial';
+      ctx.fillText(`SELISIH SO - ${jenisSO} (${tanggal})`, 16, 26);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '13px Arial';
+      const sumInfo = isPickerView ? 'Role: PICKER' : `Supplier: ${supplier} | Total Selisih: ${lastDiffRes.sumSelisih ?? 0}`;
+      ctx.fillText(sumInfo, 16, 48);
+
+      const yHead = 72;
+      ctx.fillStyle = '#222222';
+      ctx.fillRect(12, yHead, width - 24, rowH);
+      ctx.fillStyle = '#ffeb3b';
+      ctx.font = 'bold 12px Arial';
+
+      if (isPickerView) {
+        ctx.fillText('PLU', 20, yHead + 18);
+        ctx.fillText('SUPPLIER / DESC', 120, yHead + 18);
+        ctx.fillText('REEFER', 490, yHead + 18);
+      } else {
+        ctx.fillText('PLU', 20, yHead + 18);
+        ctx.fillText('SUPPLIER / DESC', 115, yHead + 18);
+        ctx.fillText('OH GS', 440, yHead + 18);
+        ctx.fillText('FISIK', 515, yHead + 18);
+        ctx.fillText('SELISIH', 585, yHead + 18);
+        ctx.fillText('REEFER', 665, yHead + 18);
+      }
+
+      rowsToDraw.forEach((it, i) => {
+        const y = yHead + (i + 1) * rowH;
+        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#f4f6f8';
+        ctx.fillRect(12, y, width - 24, rowH);
+        ctx.strokeStyle = '#d0d7de';
+        ctx.strokeRect(12, y, width - 24, rowH);
+
+        ctx.fillStyle = '#111111';
+        ctx.font = '12px Arial';
+        const label = `${it.supplier || '-'} - ${it.desc || ''}`.slice(0, 44);
+
+        if (isPickerView) {
+          ctx.fillText(String(it.plu || ''), 20, y + 18);
+          ctx.fillText(label, 120, y + 18);
+          ctx.fillText(String(it.reeferInfo || '-').slice(0, 42), 490, y + 18);
+        } else {
+          ctx.fillText(String(it.plu || ''), 20, y + 18);
+          ctx.fillText(label, 115, y + 18);
+          ctx.fillText(String(it.ohGs ?? 0), 440, y + 18);
+          ctx.fillText(String(it.fisik ?? 0), 515, y + 18);
+          ctx.font = 'bold 12px Arial';
+          ctx.fillText(String(it.selisih ?? 0), 585, y + 18);
+          ctx.font = '12px Arial';
+          ctx.fillText(String(it.reeferInfo || '-').slice(0, 38), 665, y + 18);
+        }
+      });
+
+      const link = document.createElement('a');
+      link.download = `SELISIH_${jenisSO}_${tanggal}_${supplier}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    function parseCsvLines(text) {
+      const lines = String(text || '').split(/\r?\n/).filter(l => l.trim() !== '');
+      return lines.map(line => {
+        const out = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            inQuotes = !inQuotes;
+          } else if ((ch === ',' || ch === ';') && !inQuotes) {
+            out.push(cur.trim());
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        out.push(cur.trim());
+        return out;
+      });
+    }
+
+    function handleOhFileSelected(ev) {
+      const file = ev && ev.target && ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        document.getElementById('ohCsvText').value = e.target.result || '';
+      };
+      reader.readAsText(file);
+    }
+
+    function uploadOhSubmit() {
+      if (!currentUser || !navigator.onLine) return;
+      const uploadDate = document.getElementById('ohDateInput').value || document.getElementById('tanggalInput').value;
+      const csvRaw = document.getElementById('ohCsvText').value;
+      const rows = parseCsvLines(csvRaw);
+
+      if (rows.length <= 1) {
+        const el = document.getElementById('uploadOhMsg');
+        el.classList.remove('hidden');
+        el.textContent = 'Pilih file CSV OH atau tempel data CSV terlebih dahulu.';
+        return;
+      }
+
+      const btn = document.getElementById('uploadOhBtn');
+      const el = document.getElementById('uploadOhMsg');
+      btn.disabled = true;
+      el.classList.remove('hidden');
+      el.textContent = 'Mengupload OH ke Google Sheets...';
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'upload_oh',
+          rows,
+          uploadDate,
+          userRole: currentUser.role
+        })
+      })
+      .then(r => r.json())
+      .then(res => {
+        btn.disabled = false;
+        el.textContent = (res && res.message) || 'Selesai upload OH.';
+      })
+      .catch(err => {
+        btn.disabled = false;
+        el.textContent = 'Gagal upload OH: ' + err;
+      });
+    }
+
+    function clearInputsSubmit() {
+      if (!currentUser || !navigator.onLine) return;
+      const tanggal = document.getElementById('tanggalInput').value;
+      const jenisSO = document.getElementById('jenisSOInput').value;
+      const reefer = document.getElementById('clearReeferSelect').value;
+      const plu = document.getElementById('clearPluInput').value.trim();
+
+      if (!confirm(`Hapus inputan ${jenisSO} tanggal ${tanggal} (${reefer}${plu ? ', PLU ' + plu : ''})?`)) return;
+
+      const btn = document.getElementById('clearInputsBtn');
+      const el = document.getElementById('clearInputsMsg');
+      btn.disabled = true;
+      el.classList.remove('hidden');
+      el.textContent = 'Menghapus inputan...';
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'clear_inputs',
+          tanggal,
+          jenisSO,
+          reefer,
+          plu,
+          userRole: currentUser.role,
+          userName: currentUser.nama
+        })
+      })
+      .then(r => r.json())
+      .then(res => {
+        btn.disabled = false;
+        el.textContent = (res && res.message) || 'Selesai.';
+      })
+      .catch(err => {
+        btn.disabled = false;
+        el.textContent = 'Gagal hapus inputan: ' + err;
+      });
+    }
+
+    function loadMasterItems(silent) {
+      if (!currentUser || !navigator.onLine) return;
+      const el = document.getElementById('masterItemMsg');
+      if (!silent) {
+        el.classList.remove('hidden');
+        el.textContent = 'Memuat master item...';
+      }
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'get_master_items', userRole: currentUser.role })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res && res.success && Array.isArray(res.items)) {
+          masterItemsList = res.items;
+          localStorage.setItem(MASTER_ITEMS_CACHE_KEY, JSON.stringify(masterItemsList));
+          renderMasterItemTable();
+          if (!silent) el.textContent = `Memuat ${masterItemsList.length} master item.`;
+        }
+      })
+      .catch(err => {
+        if (!silent) el.textContent = 'Gagal memuat master item: ' + err;
+      });
+    }
+
+    function renderMasterItemTable() {
+      document.getElementById('masterItemBody').innerHTML = masterItemsList.map((it, idx) => `
+        <tr>
+          <td>${it.barcode || ''}</td>
+          <td>${it.plu || ''}</td>
+          <td>${it.desc || ''}</td>
+          <td>${it.supplier || ''}</td>
+          <td>
+            <button type="button" class="btn-light" style="padding:3px 6px; font-size:11px;" onclick="editMasterItemRow(${idx})">Edit</button>
+            <button type="button" class="btn-red" style="padding:3px 6px; font-size:11px;" onclick="deleteMasterItemRow(${it.row})">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function editMasterItemRow(idx) {
+      const it = masterItemsList[idx];
+      if (!it) return;
+      document.getElementById('miRow').value = it.row || '';
+      document.getElementById('miBarcode').value = it.barcode || '';
+      document.getElementById('miPlu').value = it.plu || '';
+      document.getElementById('miDesc').value = it.desc || '';
+      document.getElementById('miSupplier').value = it.supplier || '';
+      document.getElementById('miC2').value = it.c2 || 1;
+      document.getElementById('miAvg').value = it.avg || 0;
+      document.getElementById('miLokasi').value = it.lokasi || '';
+    }
+
+    function resetMasterItemForm() {
+      document.getElementById('miRow').value = '';
+      document.getElementById('miBarcode').value = '';
+      document.getElementById('miPlu').value = '';
+      document.getElementById('miDesc').value = '';
+      document.getElementById('miSupplier').value = '';
+      document.getElementById('miC2').value = '1';
+      document.getElementById('miAvg').value = '0';
+      document.getElementById('miLokasi').value = '';
+    }
+
+    function saveMasterItemSubmit() {
+      if (!currentUser || !navigator.onLine) return;
+      const item = {
+        row: document.getElementById('miRow').value,
+        barcode: document.getElementById('miBarcode').value.trim(),
+        plu: document.getElementById('miPlu').value.trim(),
+        desc: document.getElementById('miDesc').value.trim(),
+        supplier: document.getElementById('miSupplier').value.trim(),
+        c2: document.getElementById('miC2').value,
+        avg: document.getElementById('miAvg').value,
+        lokasi: document.getElementById('miLokasi').value.trim()
+      };
+
+      const btn = document.getElementById('saveMiBtn');
+      const el = document.getElementById('masterItemMsg');
+      btn.disabled = true;
+      el.classList.remove('hidden');
+      el.textContent = 'Menyimpan master item...';
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'save_master_item', item, userRole: currentUser.role })
+      })
+      .then(r => r.json())
+      .then(res => {
+        btn.disabled = false;
+        el.textContent = (res && res.message) || 'Tersimpan.';
+        if (res && res.success) {
+          resetMasterItemForm();
+          loadMasterItems(true);
+        }
+      })
+      .catch(err => {
+        btn.disabled = false;
+        el.textContent = 'Gagal simpan master item: ' + err;
+      });
+    }
+
+    function deleteMasterItemRow(row) {
+      if (!row || !confirm('Hapus master item baris ini?')) return;
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'delete_master_item', row, userRole: currentUser.role })
+      })
+      .then(r => r.json())
+      .then(() => loadMasterItems(true));
+    }
+
+    function loadAccounts() {
+      if (!currentUser || !navigator.onLine) return;
+      const el = document.getElementById('accountMsg');
+      el.classList.remove('hidden');
+      el.textContent = 'Memuat daftar akun...';
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'get_accounts', userRole: currentUser.role })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res && res.success && Array.isArray(res.accounts)) {
+          accountsList = res.accounts;
+          renderAccountTable();
+          el.textContent = `Memuat ${accountsList.length} akun.`;
+        } else {
+          el.textContent = (res && res.message) || 'Gagal memuat akun.';
+        }
+      })
+      .catch(err => {
+        el.textContent = 'Error memuat akun: ' + err;
+      });
+    }
+
+    function renderAccountTable() {
+      document.getElementById('accountBody').innerHTML = accountsList.map((a, idx) => `
+        <tr>
+          <td>${a.username}</td>
+          <td>${a.nama}</td>
+          <td>${a.role}</td>
+          <td>${a.status}</td>
+          <td>
+            <button type="button" class="btn-light" style="padding:3px 6px; font-size:11px;" onclick="editAccountRow(${idx})">Edit</button>
+            <button type="button" class="btn-red" style="padding:3px 6px; font-size:11px;" onclick="deleteAccountRow(${a.row})">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function editAccountRow(idx) {
+      const a = accountsList[idx];
+      if (!a) return;
+      document.getElementById('accRow').value = a.row || '';
+      document.getElementById('accUsername').value = a.username || '';
+      document.getElementById('accPassword').value = a.password || '';
+      document.getElementById('accNama').value = a.nama || '';
+      document.getElementById('accRole').value = a.role || 'PICKER';
+      document.getElementById('accStatus').value = a.status || 'AKTIF';
+    }
+
+    function resetAccountForm() {
+      document.getElementById('accRow').value = '';
+      document.getElementById('accUsername').value = '';
+      document.getElementById('accPassword').value = '';
+      document.getElementById('accNama').value = '';
+      document.getElementById('accRole').value = 'PICKER';
+      document.getElementById('accStatus').value = 'AKTIF';
+    }
+
+    function saveAccountSubmit() {
+      if (!currentUser || !navigator.onLine) return;
+      const account = {
+        row: document.getElementById('accRow').value,
+        username: document.getElementById('accUsername').value.trim(),
+        password: document.getElementById('accPassword').value.trim(),
+        nama: document.getElementById('accNama').value.trim(),
+        role: document.getElementById('accRole').value,
+        status: document.getElementById('accStatus').value
+      };
+
+      const btn = document.getElementById('saveAccBtn');
+      const el = document.getElementById('accountMsg');
+      btn.disabled = true;
+      el.classList.remove('hidden');
+      el.textContent = 'Menyimpan akun...';
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'save_account', account, userRole: currentUser.role })
+      })
+      .then(r => r.json())
+      .then(res => {
+        btn.disabled = false;
+        el.textContent = (res && res.message) || 'Tersimpan.';
+        if (res && res.success) {
+          resetAccountForm();
+          loadAccounts();
+        }
+      })
+      .catch(err => {
+        btn.disabled = false;
+        el.textContent = 'Gagal simpan akun: ' + err;
+      });
+    }
+
+    function deleteAccountRow(row) {
+      if (!row || !confirm('Hapus akun baris ini?')) return;
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'delete_account', row, userRole: currentUser.role })
+      })
+      .then(r => r.json())
+      .then(() => loadAccounts());
     }
   </script>
 </body>
