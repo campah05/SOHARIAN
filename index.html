@@ -238,7 +238,7 @@
       <!-- TAB 1: SCAN & INPUT -->
       <div id="scanView">
         <div class="card">
-          <h3>Scan Barcode / PLU</h3>
+          <h3>Scan Barcode Batang / QR / PLU</h3>
           <div id="reader"></div>
           <div class="row">
             <button type="button" class="btn-dark" style="flex:1" onclick="startCamera()">Nyalakan Kamera</button>
@@ -246,7 +246,7 @@
           </div>
           <div>
             <label for="kodeInput">Kode Barcode / PLU</label>
-            <input type="text" id="kodeInput" placeholder="Hasil scan atau ketik PLU manual" oninput="previewMatchedMasterItem()" />
+            <input type="text" id="kodeInput" placeholder="Hasil scan barcode batang/QR atau ketik PLU manual" oninput="previewMatchedMasterItem()" />
             <div id="matchedItemInfo" class="hint">Cocokkan otomatis dengan Master Item bila sudah diisi.</div>
           </div>
         </div>
@@ -439,12 +439,15 @@
           <input type="hidden" id="miRow" value="" />
           <div class="grid-2">
             <div>
-              <label for="miBarcode">Barcode</label>
-              <input type="text" id="miBarcode" placeholder="Scan atau ketik barcode" />
+              <label for="miPluSelect">Pilih PLU (dari OH / Master)</label>
+              <select id="miPluSelect" onchange="onSelectPluMaster()">
+                <option value="">-- Memuat / Pilih PLU --</option>
+              </select>
+              <input type="text" id="miPlu" placeholder="Atau ketik PLU manual" style="margin-top:6px;" />
             </div>
             <div>
-              <label for="miPlu">PLU</label>
-              <input type="text" id="miPlu" placeholder="Kode PLU" />
+              <label for="miBarcode">Barcode</label>
+              <input type="text" id="miBarcode" placeholder="Scan atau ketik barcode" />
             </div>
           </div>
           <div class="grid-2">
@@ -474,7 +477,7 @@
           <div class="row">
             <button type="button" id="saveMiBtn" class="btn-green" style="flex:1;" onclick="saveMasterItemSubmit()">Simpan Master Item</button>
             <button type="button" class="btn-light" style="flex:1;" onclick="resetMasterItemForm()">Reset Form</button>
-            <button type="button" class="btn-dark" style="flex:1;" onclick="loadMasterItems()">Refresh Daftar</button>
+            <button type="button" class="btn-dark" style="flex:1;" onclick="loadMasterItems(false); loadPluOptions();">Refresh Daftar</button>
           </div>
           <div id="masterItemMsg" class="status hidden"></div>
           <div style="overflow-x:auto; margin-top:8px;">
@@ -572,6 +575,7 @@
     let lastDiffRes = null;
     let lastDiffLoadedOnce = false;
     let masterItemsList = [];
+    let pluOptionsList = [];
     let accountsList = [];
 
     (function init() {
@@ -584,6 +588,7 @@
       document.getElementById('ohDateInput').value = todayStr;
 
       masterItemsList = getCachedMasterItems();
+      renderMasterItemTable();
       renderSavedCredBox();
 
       const savedUser = getSavedUser();
@@ -661,6 +666,7 @@
 
       if (canMasterItem && navigator.onLine) {
         loadMasterItems(true);
+        loadPluOptions();
       }
     }
 
@@ -813,7 +819,7 @@
         () => {}
       ).then(() => {
         isRunning = true;
-        setMsg('Kamera belakang aktif. Arahkan ke barcode.');
+        setMsg('Kamera belakang aktif. Arahkan ke barcode batang/QR.');
       }).catch(err => {
         setMsg('Kamera gagal dibuka: ' + err);
       });
@@ -1317,6 +1323,7 @@
       .then(res => {
         btn.disabled = false;
         el.textContent = (res && res.message) || 'Selesai upload OH.';
+        loadPluOptions();
       })
       .catch(err => {
         btn.disabled = false;
@@ -1361,6 +1368,45 @@
         btn.disabled = false;
         el.textContent = 'Gagal hapus inputan: ' + err;
       });
+    }
+
+    function loadPluOptions() {
+      if (!currentUser || !navigator.onLine) return;
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'get_plu_options', userRole: currentUser.role })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res && res.success && Array.isArray(res.options)) {
+          pluOptionsList = res.options;
+          const sel = document.getElementById('miPluSelect');
+          if (!sel) return;
+          sel.innerHTML = '<option value="">-- Pilih PLU --</option>' +
+            pluOptionsList.map((it, idx) =>
+              `<option value="${idx}">${it.plu} - ${it.desc} ${it.barcode ? '[BC: ' + it.barcode + ']' : ''}</option>`
+            ).join('');
+        }
+      })
+      .catch(() => {});
+    }
+
+    function onSelectPluMaster() {
+      const idx = document.getElementById('miPluSelect').value;
+      if (idx === '') return;
+      const it = pluOptionsList[Number(idx)];
+      if (!it) return;
+
+      document.getElementById('miRow').value = it.row || '';
+      document.getElementById('miPlu').value = it.plu || '';
+      document.getElementById('miBarcode').value = it.barcode || '';
+      document.getElementById('miDesc').value = it.desc || '';
+      document.getElementById('miSupplier').value = it.supplier || '';
+      document.getElementById('miC2').value = it.c2 || 1;
+      document.getElementById('miAvg').value = it.avg || 0;
+      document.getElementById('miLokasi').value = it.lokasi || '';
+      document.getElementById('miBarcode').focus();
     }
 
     function loadMasterItems(silent) {
@@ -1420,6 +1466,7 @@
 
     function resetMasterItemForm() {
       document.getElementById('miRow').value = '';
+      document.getElementById('miPluSelect').value = '';
       document.getElementById('miBarcode').value = '';
       document.getElementById('miPlu').value = '';
       document.getElementById('miDesc').value = '';
@@ -1460,6 +1507,7 @@
         if (res && res.success) {
           resetMasterItemForm();
           loadMasterItems(true);
+          loadPluOptions();
         }
       })
       .catch(err => {
@@ -1476,7 +1524,10 @@
         body: JSON.stringify({ action: 'delete_master_item', row, userRole: currentUser.role })
       })
       .then(r => r.json())
-      .then(() => loadMasterItems(true));
+      .then(() => {
+        loadMasterItems(true);
+        loadPluOptions();
+      });
     }
 
     function loadAccounts() {
