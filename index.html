@@ -1236,7 +1236,13 @@
       ctx.fillText(`SELISIH SO - ${jenisSO} (${tanggal})`, 16, 26);
       ctx.fillStyle = '#ffffff';
       ctx.font = '13px Arial';
-      const sumInfo = isPickerView ? 'Role: PICKER' : `Supplier: ${supplier} | Total Selisih: ${lastDiffRes.sumSelisih ?? 0}`;
+      const totalRp = Math.round(Number(lastDiffRes.sumRupiah || 0));
+      const rpSign = totalRp < 0 ? '-' : '';
+      const totalRpText = `${rpSign}Rp ${Math.abs(totalRp).toLocaleString('id-ID')}`;
+
+      const sumInfo = isPickerView
+        ? 'Role: PICKER'
+        : `Supplier: ${supplier} | Total Selisih: ${lastDiffRes.sumSelisih ?? 0} | Total Rupiah: ${totalRpText}`;
       ctx.fillText(sumInfo, 16, 48);
 
       const yHead = 72;
