@@ -1,590 +1,1675 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <title>WH Stock Opname — F (R1–R2) & R (R3–R5)</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#111111" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Scanner &amp; Selisih SO Fresh Food Lombok</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
-    body { background:#09090B; color:#F4F4F5; font-family:'Inter',system-ui,sans-serif; }
-    .card { background:#121216; border:1px solid #27272A; }
-    .input-dark { background:#09090B; border:1px solid #3F3F46; color:#FAFAFA; }
-    .input-dark:focus { outline:none; border-color:#FACC15; box-shadow:0 0 0 2px rgba(250,204,21,0.2); }
-    .gold-glow { box-shadow: 0 0 26px rgba(250,204,21,0.14); }
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 12px;
+      background: #eef1f4;
+      color: #111;
+    }
+    .wrap {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+    .card {
+      background: #fff;
+      padding: 14px;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+      margin-bottom: 12px;
+    }
+    h2, h3 {
+      margin: 0 0 10px 0;
+    }
+    .hidden {
+      display: none !important;
+      pointer-events: none !important;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      background: #111;
+      color: #ffeb3b;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      padding: 9px 6px;
+      font-size: 13px;
+    }
+    .tab-btn.active {
+      background: #111;
+      color: #ffeb3b;
+      border-color: #111;
+    }
+    #reader {
+      width: 100%;
+      min-height: 220px;
+      background: #111;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+    input, select, button, textarea {
+      width: 100%;
+      padding: 10px;
+      font-size: 14px;
+      border-radius: 8px;
+      border: 1px solid #bbb;
+      font-family: Arial, sans-serif;
+    }
+    button {
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .btn-dark {
+      background: #111;
+      color: #ffeb3b;
+      border: none;
+    }
+    .btn-green {
+      background: #1b5e20;
+      color: #fff;
+      border: none;
+    }
+    .btn-light {
+      background: #e9ecef;
+      color: #111;
+    }
+    .btn-red {
+      background: #b71c1c;
+      color: #fff;
+      border: none;
+    }
+    .status {
+      font-size: 13px;
+      background: #f8f9fa;
+      border-left: 4px solid #111;
+      padding: 8px 10px;
+      border-radius: 6px;
+      margin-top: 8px;
+    }
+    .hint {
+      font-size: 11px;
+      color: #555;
+      margin-top: 4px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      border: 1px solid #d0d7de;
+      padding: 6px;
+      text-align: left;
+    }
+    th {
+      background: #111;
+      color: #ffeb3b;
+    }
+    .num {
+      text-align: right;
+    }
   </style>
 </head>
-<body class="min-h-screen pb-14">
+<body>
+  <div class="wrap">
+    <!-- HALAMAN LOGIN -->
+    <div id="loginCard" class="card" style="margin-top: 20px;">
+      <h2>Login Scanner SO</h2>
+      <p class="hint" style="margin-bottom: 12px;">
+        Login saat ada sinyal. Bisa simpan password untuk login cepat berikutnya.
+      </p>
 
-  <!-- LOGIN VIEW -->
-  <div id="loginView" class="min-h-screen flex items-center justify-center p-4">
-    <div class="card gold-glow rounded-2xl w-full max-w-sm p-6 space-y-5">
-      <div class="text-center space-y-1">
-        <div class="w-14 h-14 mx-auto rounded-xl bg-yellow-400 text-black font-black text-2xl flex items-center justify-center shadow-lg">SO</div>
-        <h1 class="text-xl font-black text-white pt-2">WAREHOUSE <span class="text-yellow-400">STOCK OPNAME</span></h1>
-        <p class="text-xs text-zinc-400">Report 5 Hari • F (R1–R2) &amp; R (R3–R5)</p>
-      </div>
-      <div class="space-y-3">
-        <div>
-          <label class="text-[11px] text-zinc-400 uppercase font-semibold">Username</label>
-          <input id="loginUser" type="text" placeholder="admin / pickerf / pickerr"
-            onkeydown="if(event.key==='Enter') doLogin()"
-            class="input-dark w-full rounded-lg px-3 py-2.5 text-sm mt-1" />
+      <div id="savedCredBox" class="card hidden" style="background:#f8f9fa; padding:10px; margin-bottom:12px;">
+        <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span style="font-size:12px;">Akun tersimpan: <b id="savedCredLabel">-</b></span>
+          <button type="button" class="btn-light" style="width:auto; padding:4px 8px; font-size:11px;" onclick="clearSavedCreds()">Hapus</button>
         </div>
-        <div>
-          <label class="text-[11px] text-zinc-400 uppercase font-semibold">PIN / Password</label>
-          <input id="loginPin" type="password" placeholder="••••"
-            onkeydown="if(event.key==='Enter') doLogin()"
-            class="input-dark w-full rounded-lg px-3 py-2.5 text-sm mt-1" />
-        </div>
-        <p id="loginErr" class="text-xs text-rose-400 hidden"></p>
-        <button type="button" onclick="doLogin()" id="btnLogin"
-          class="w-full bg-yellow-400 hover:bg-yellow-300 text-black font-black py-2.5 rounded-lg text-sm cursor-pointer">
-          MASUK SISTEM
-        </button>
+        <button type="button" class="btn-green" onclick="quickLoginSaved()">Login Cepat Akun Tersimpan</button>
       </div>
-      <div class="text-[10px] text-zinc-500 text-center border-t border-zinc-800 pt-3 leading-relaxed">
-        Admin: <b>admin / 1234</b><br>
-        Picker F (R1–R2): <b>pickerf / 1111</b> • Picker R (R3–R5): <b>pickerr / 2222</b>
+
+      <div style="margin-bottom: 10px;">
+        <label for="loginUsername">Username / ID</label>
+        <input type="text" id="loginUsername" placeholder="Masukkan username" />
       </div>
+      <div style="margin-bottom: 10px;">
+        <label for="loginPassword">Password</label>
+        <input type="password" id="loginPassword" placeholder="Masukkan password" onkeydown="if(event.key==='Enter') handleLogin()" />
+      </div>
+      <div style="margin-bottom: 12px;">
+        <label style="display:flex; align-items:center; gap:8px; font-weight:normal; cursor:pointer;">
+          <input type="checkbox" id="savePasswordChk" style="width:auto;" checked />
+          <span>Simpan username &amp; password di HP ini</span>
+        </label>
+      </div>
+      <button type="button" id="loginBtn" class="btn-dark" onclick="handleLogin()">Masuk</button>
+      <div id="loginMsg" class="status hidden"></div>
     </div>
-  </div>
 
-  <!-- MAIN APP -->
-  <div id="appView" class="hidden">
-    <header class="sticky top-0 z-30 bg-[#09090B]/95 backdrop-blur border-b border-zinc-800 px-4 py-3">
-      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-lg bg-yellow-400 text-black font-black flex items-center justify-center">SO</div>
-          <div>
-            <h1 class="text-sm md:text-base font-black text-white">
-              WH <span class="text-yellow-400">STOCK OPNAME</span>
-              <span id="roleBadge" class="ml-2 text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-yellow-400 font-bold"></span>
-            </h1>
-            <p id="userGreeting" class="text-[11px] text-zinc-400"></p>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <div id="headerSelisihPill" class="hidden px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs font-mono">
-            <span class="text-zinc-400 mr-1">SELISIH:</span>
-            <span id="hdrSelQty" class="font-bold text-white">0 PCS</span>
-            <span class="text-zinc-600 mx-1">|</span>
-            <span id="hdrSelRp" class="font-bold text-yellow-400">Rp 0</span>
-          </div>
-          <button type="button" id="btnDownloadTop" onclick="downloadDashboardHD()" class="hidden bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs px-3 py-2 rounded-lg cursor-pointer">
-            Download HD
-          </button>
-          <button type="button" onclick="doLogout()" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs px-3 py-2 rounded-lg cursor-pointer">
-            Logout
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <main class="max-w-7xl mx-auto px-4 pt-5 space-y-4">
-      <div class="card rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2" id="divSwitchWrap">
-          <span class="text-xs text-zinc-400 font-semibold">Divisi:</span>
-          <button type="button" onclick="setDiv('F')" id="btnDivF" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-zinc-700 bg-zinc-900 text-zinc-300 cursor-pointer">
-            F — Freezer (R1–R2)
-          </button>
-          <button type="button" onclick="setDiv('R')" id="btnDivR" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-zinc-700 bg-zinc-900 text-zinc-300 cursor-pointer">
-            R — Reefer (R3–R5)
-          </button>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="dateSelect" onchange="loadSO()" class="input-dark rounded-lg px-2.5 py-1.5 text-xs font-mono"></select>
-          <input id="searchBox" type="text" oninput="renderTable()" placeholder="Cari PLU / nama / lokasi..." class="input-dark rounded-lg px-3 py-1.5 text-xs w-44 md:w-56" />
-          <label id="uploadWrap" class="hidden bg-zinc-800 hover:bg-zinc-700 border border-yellow-400/40 text-yellow-400 text-xs font-bold px-3 py-1.5 rounded-lg cursor-pointer">
-            Upload OH (.xlsx/.csv)
-            <input type="file" accept=".xlsx,.xls,.csv" onchange="handleFileUpload(event)" class="hidden" />
-          </label>
-        </div>
-      </div>
-
-      <!-- ADMIN DASHBOARD -->
-      <section id="adminDashboard" class="hidden">
-        <div id="captureArea" class="bg-[#09090B] p-2 rounded-xl space-y-3">
-          <div class="flex items-end justify-between border-b border-zinc-800 pb-2 px-1">
-            <div>
-              <p class="text-[10px] uppercase tracking-widest text-yellow-400 font-bold">Executive Stock Opname Report</p>
-              <h2 id="dashTitle" class="text-lg font-black text-white">DASHBOARD HASIL SO</h2>
-            </div>
-            <p id="dashSubtitle" class="text-xs font-mono text-zinc-400"></p>
-          </div>
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div class="card gold-glow rounded-xl p-4">
-              <p class="text-[10px] uppercase text-zinc-400">Progress Hitung</p>
-              <p id="kpiPct" class="text-2xl font-black text-yellow-400 mt-1">0%</p>
-              <p id="kpiDone" class="text-xs text-zinc-400 mt-1">0 / 0 SKU</p>
-            </div>
-            <div class="card rounded-xl p-4">
-              <p class="text-[10px] uppercase text-zinc-400">Selisih Qty (OH−F)</p>
-              <p id="kpiSelQty" class="text-2xl font-black text-white mt-1">0</p>
-              <p class="text-xs text-zinc-400 mt-1">Total PCS</p>
-            </div>
-            <div class="card rounded-xl p-4">
-              <p class="text-[10px] uppercase text-zinc-400">Selisih Rupiah</p>
-              <p id="kpiSelRp" class="text-xl font-black text-yellow-400 mt-1">Rp 0</p>
-              <p class="text-xs text-zinc-400 mt-1">Berdasarkan AVG2</p>
-            </div>
-            <div class="card rounded-xl p-4">
-              <p class="text-[10px] uppercase text-zinc-400">Klop / Selisih</p>
-              <p id="kpiKlopSel" class="text-2xl font-black text-emerald-400 mt-1">0 / 0</p>
-              <p class="text-xs text-zinc-400 mt-1">SKU selesai</p>
-            </div>
-          </div>
-          <div class="card rounded-xl p-4">
-            <p class="text-xs font-bold text-yellow-400 mb-2">Komposisi Status SO Divisi Aktif</p>
-            <div class="h-44"><canvas id="statusChart"></canvas></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- TABEL -->
-      <div class="card rounded-xl overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full text-xs text-left">
-            <thead id="tableHead" class="bg-zinc-900 border-b border-zinc-800 text-yellow-400 uppercase text-[11px]"></thead>
-            <tbody id="tableBody" class="divide-y divide-zinc-800/80"></tbody>
-          </table>
-        </div>
-      </div>
-    </main>
-  </div>
-
-  <!-- MODAL INPUT REEFER DINAMIS (F: R1–R2, R: R3–R5) -->
-  <div id="reeferModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-    <div class="card gold-glow rounded-2xl w-full max-w-md p-5 space-y-4">
-      <div class="flex items-start justify-between border-b border-zinc-800 pb-3">
+    <!-- APLIKASI UTAMA -->
+    <div id="appArea" class="hidden">
+      <div class="card topbar">
         <div>
-          <p id="modalHeaderTag" class="text-[10px] text-yellow-400 font-bold uppercase">Input Fisik Per Reefer</p>
-          <h3 id="modalItemTitle" class="text-sm font-black text-white"></h3>
-          <p id="modalItemMeta" class="text-[11px] font-mono text-zinc-400"></p>
+          <strong>FRESH FOOD LOMBOK</strong><br />
+          <span id="userBadge" class="badge">-</span>
         </div>
-        <button type="button" onclick="closeReeferModal()" class="text-zinc-400 hover:text-white text-lg font-bold cursor-pointer">✕</button>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <span id="queueBadge" class="badge" style="background:#555; color:#fff;">Antrean: 0</span>
+          <button type="button" class="btn-light" style="width:auto; padding:6px 10px; font-size:12px;" onclick="handleLogout()">Logout</button>
+        </div>
       </div>
 
-      <div id="reeferInputs" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
-
-      <div class="bg-zinc-900 rounded-xl p-3 flex items-center justify-between border border-zinc-800">
-        <span class="text-xs text-zinc-400 font-semibold">TOTAL FISIK</span>
-        <span id="modalTotalFisik" class="text-lg font-black font-mono text-yellow-400">0 PCS</span>
+      <!-- PENGATURAN SESI -->
+      <div class="card">
+        <div class="grid-2" style="margin-bottom:0;">
+          <div>
+            <label for="tanggalInput">Tanggal SO</label>
+            <input type="date" id="tanggalInput" />
+          </div>
+          <div>
+            <label for="jenisSOInput">Jenis SO</label>
+            <select id="jenisSOInput">
+              <option value="SO_CHILLER">SO_CHILLER</option>
+              <option value="SO_FREEZER">SO_FREEZER</option>
+              <option value="SO_BAD_STOCK">SO_BAD_STOCK</option>
+            </select>
+          </div>
+        </div>
       </div>
 
-      <div class="flex gap-2">
-        <button type="button" onclick="closeReeferModal()" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold py-2.5 rounded-lg text-xs cursor-pointer">
-          Batal
-        </button>
-        <button type="button" onclick="saveReeferModal()" id="btnModalSave" class="flex-1 bg-yellow-400 hover:bg-yellow-300 text-black font-black py-2.5 rounded-lg text-xs cursor-pointer">
-          SIMPAN HASIL SO
-        </button>
+      <!-- NAVIGASI TAB -->
+      <div class="tabs">
+        <button type="button" id="tabScanBtn" class="btn-light tab-btn active" onclick="switchTab('scan')">Scan &amp; Input</button>
+        <button type="button" id="tabDiffBtn" class="btn-light tab-btn" onclick="switchTab('diff')">Cek Selisih</button>
+        <button type="button" id="tabAdminBtn" class="btn-light tab-btn" onclick="switchTab('admin')">OH &amp; Master</button>
+      </div>
+
+      <!-- TAB 1: SCAN & INPUT -->
+      <div id="scanView">
+        <div class="card">
+          <h3>Scan Barcode Batang / QR / PLU</h3>
+          <div id="reader"></div>
+          <div class="row">
+            <button type="button" class="btn-dark" style="flex:1" onclick="startCamera()">Nyalakan Kamera</button>
+            <button type="button" class="btn-light" style="flex:1" onclick="stopCamera()">Matikan Kamera</button>
+          </div>
+          <div>
+            <label for="kodeInput">Kode Barcode (PCS / CARTON) / PLU</label>
+            <input type="text" id="kodeInput" placeholder="Hasil scan barcode batang/QR atau ketik PLU manual" oninput="previewMatchedMasterItem()" />
+            <div id="matchedItemInfo" class="hint">Scan barcode PCS / CARTON atau ketik PLU untuk melihat nama item.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Isi Qty &amp; Reefer</h3>
+          <div class="grid-3">
+            <div>
+              <label for="reeferInput">REEFER</label>
+              <select id="reeferInput">
+                <option value="R1">R1</option>
+                <option value="R2">R2</option>
+                <option value="R3">R3</option>
+                <option value="R4">R4</option>
+                <option value="R5">R5</option>
+                <option value="R6">R6</option>
+              </select>
+            </div>
+            <div>
+              <label for="crtInput">CRT (bisa rumus)</label>
+              <input type="text" id="crtInput" value="0" placeholder="cth: 3*21+5" oninput="updateFormulaPreview()" />
+            </div>
+            <div>
+              <label for="pcsInput">PCS (bisa rumus)</label>
+              <input type="text" id="pcsInput" value="0" placeholder="cth: 4+6" oninput="updateFormulaPreview()" />
+            </div>
+          </div>
+          <div id="formulaPreview" class="hint" style="margin-bottom:10px;">
+            Hasil hitung → CRT: <b>0</b> | PCS: <b>0</b>
+          </div>
+          <button type="button" class="btn-green" onclick="simpanKeAntrean()">Simpan ke HP (Offline)</button>
+          <div id="msgBox" class="status">Siap scan di dalam reefer.</div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between; align-items:center;">
+            <h3 style="margin:0;">Antrean Kirim (<span id="countLabel">0</span>)</h3>
+            <div style="display:flex; gap:6px;">
+              <button type="button" id="syncBtn" class="btn-dark" style="width:auto; padding:6px 10px; font-size:12px;" onclick="syncToServer()">Kirim ke Sheet</button>
+              <button type="button" class="btn-red" style="width:auto; padding:6px 10px; font-size:12px;" onclick="hapusSemuaAntrean()">Hapus</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>TGL / JENIS</th>
+                  <th>PLU</th>
+                  <th>REEFER</th>
+                  <th class="num">CRT</th>
+                  <th class="num">PCS</th>
+                </tr>
+              </thead>
+              <tbody id="listBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: CEK SELISIH -->
+      <div id="diffView" class="hidden">
+        <div class="card">
+          <h3>Cek Selisih per Supplier</h3>
+          <div class="grid-2">
+            <div>
+              <label for="supplierFilterSelect">Filter Supplier</label>
+              <select id="supplierFilterSelect" onchange="if(lastDiffLoadedOnce) loadDiscrepancies()">
+                <option value="ALL">SEMUA SUPPLIER</option>
+              </select>
+            </div>
+            <div style="display:flex; align-items:flex-end;">
+              <button type="button" id="loadDiffBtn" class="btn-dark" onclick="loadDiscrepancies()">Muat Selisih</button>
+            </div>
+          </div>
+          <div class="row" style="margin-bottom:0;">
+            <button type="button" class="btn-green" onclick="downloadDiffImage()">Download Gambar Selisih (PNG)</button>
+          </div>
+          <div id="diffStatus" class="status">Pilih Tanggal, Jenis SO, &amp; Supplier, lalu klik Muat Selisih.</div>
+        </div>
+
+        <div id="editDiffBox" class="card hidden">
+          <h3>Edit / Tambah Qty Selisih</h3>
+          <div class="grid-3">
+            <div>
+              <label for="editPlu">PLU</label>
+              <input type="text" id="editPlu" readonly />
+            </div>
+            <div>
+              <label for="editReefer">REEFER</label>
+              <select id="editReefer">
+                <option value="R1">R1</option>
+                <option value="R2">R2</option>
+                <option value="R3">R3</option>
+                <option value="R4">R4</option>
+                <option value="R5">R5</option>
+                <option value="R6">R6</option>
+              </select>
+            </div>
+            <div>
+              <label for="editCrt">CRT (bisa rumus)</label>
+              <input type="text" id="editCrt" value="0" placeholder="cth: 2*12+1" />
+            </div>
+          </div>
+          <div style="margin-bottom: 10px;">
+            <label for="editPcs">PCS (bisa rumus)</label>
+            <input type="text" id="editPcs" value="0" placeholder="cth: 3+2" />
+          </div>
+          <div style="margin-bottom: 12px;">
+            <label style="display:flex; align-items:center; gap:8px; font-weight:normal; cursor:pointer;">
+              <input type="checkbox" id="replaceExistingDiff" style="width:auto;" />
+              <span>Ganti total angka di reefer ini (jangan dijumlahkan ke input sebelumnya)</span>
+            </label>
+          </div>
+          <div class="row" style="margin-bottom:0;">
+            <button type="button" id="saveEditDiffBtn" class="btn-green" style="flex:1;" onclick="saveEditedDiff()">Simpan Perubahan</button>
+            <button type="button" class="btn-light" style="flex:1;" onclick="closeEditDiff()">Batal</button>
+          </div>
+          <div id="editDiffMsg" class="status hidden"></div>
+        </div>
+
+        <div class="card">
+          <h3>Hasil Selisih</h3>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead id="diffHead">
+                <tr>
+                  <th>PLU</th>
+                  <th>SUPPLIER / DESC</th>
+                  <th>REEFER</th>
+                  <th>AKSI</th>
+                </tr>
+              </thead>
+              <tbody id="diffBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: UPLOAD OH, HAPUS INPUTAN, MASTER ITEM & MASTER ACCOUNT -->
+      <div id="adminView" class="hidden">
+        <!-- UPLOAD OH -->
+        <div class="card" id="uploadOhCard">
+          <h3>Upload Data OH (CSV)</h3>
+          <div class="grid-2">
+            <div>
+              <label for="ohDateInput">Tanggal OH</label>
+              <input type="date" id="ohDateInput" />
+            </div>
+            <div>
+              <label for="ohFileInput">Pilih File CSV</label>
+              <input type="file" id="ohFileInput" accept=".csv,text/csv" onchange="handleOhFileSelected(event)" />
+            </div>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label for="ohCsvText">Atau Tempel Isi CSV</label>
+            <textarea id="ohCsvText" rows="3" placeholder="Tempel baris CSV OH di sini bila tidak pilih file..."></textarea>
+          </div>
+          <button type="button" id="uploadOhBtn" class="btn-dark" onclick="uploadOhSubmit()">Upload OH &amp; Sinkronkan Sheet SO</button>
+          <div id="uploadOhMsg" class="status hidden"></div>
+        </div>
+
+        <!-- HAPUS INPUTAN KHUSUS OFFICER / COORDINATOR -->
+        <div class="card" id="clearInputsCard">
+          <h3>Hapus Inputan (Khusus OFFICER)</h3>
+          <div class="grid-2">
+            <div>
+              <label for="clearReeferSelect">Scope Reefer</label>
+              <select id="clearReeferSelect">
+                <option value="ALL">SEMUA REEFER (ALL)</option>
+                <option value="R1">R1</option>
+                <option value="R2">R2</option>
+                <option value="R3">R3</option>
+                <option value="R4">R4</option>
+                <option value="R5">R5</option>
+                <option value="R6">R6</option>
+              </select>
+            </div>
+            <div>
+              <label for="clearPluInput">PLU Tertentu (Opsional)</label>
+              <input type="text" id="clearPluInput" placeholder="Kosongkan untuk semua PLU" />
+            </div>
+          </div>
+          <button type="button" id="clearInputsBtn" class="btn-red" onclick="clearInputsSubmit()">Hapus Inputan Sesuai Tanggal &amp; Jenis SO</button>
+          <div id="clearInputsMsg" class="status hidden"></div>
+        </div>
+
+        <!-- MASTER DATA ITEM & BARCODE -->
+        <div class="card" id="masterItemCard">
+          <h3>Master Data Item &amp; Barcode</h3>
+          <input type="hidden" id="miRow" value="" />
+          <div class="grid-2">
+            <div>
+              <label for="miPluSelect">Pilih PLU (dari OH / Master)</label>
+              <select id="miPluSelect" onchange="onSelectPluMaster()">
+                <option value="">-- Memuat / Pilih PLU --</option>
+              </select>
+              <input type="text" id="miPlu" placeholder="Atau ketik PLU manual" style="margin-top:6px;" />
+            </div>
+            <div>
+              <label for="miBarcode">Barcode (pisahkan koma jika ada PCS &amp; CARTON)</label>
+              <input type="text" id="miBarcode" placeholder="cth: 899123..., 1899123..." />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label for="miDesc">Deskripsi (DESC)</label>
+              <input type="text" id="miDesc" placeholder="Nama / deskripsi barang" />
+            </div>
+            <div>
+              <label for="miSupplier">Supplier</label>
+              <input type="text" id="miSupplier" placeholder="Nama supplier" />
+            </div>
+          </div>
+          <div class="grid-3">
+            <div>
+              <label for="miC2">C2 (Isi/CRT)</label>
+              <input type="number" id="miC2" value="1" min="1" />
+            </div>
+            <div>
+              <label for="miAvg">AVG (Harga)</label>
+              <input type="number" id="miAvg" value="0" step="0.01" />
+            </div>
+            <div>
+              <label for="miLokasi">Lokasi (R/F/B)</label>
+              <input type="text" id="miLokasi" placeholder="cth: R1 / F1 / B1" />
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" id="saveMiBtn" class="btn-green" style="flex:1;" onclick="saveMasterItemSubmit()">Simpan Master Item</button>
+            <button type="button" class="btn-light" style="flex:1;" onclick="resetMasterItemForm()">Reset Form</button>
+            <button type="button" class="btn-dark" style="flex:1;" onclick="loadMasterItems(false); loadPluOptions();">Refresh Daftar</button>
+          </div>
+          <div id="masterItemMsg" class="status hidden"></div>
+          <div style="overflow-x:auto; margin-top:8px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>BARCODE</th>
+                  <th>PLU</th>
+                  <th>DESC</th>
+                  <th>SUPPLIER</th>
+                  <th>AKSI</th>
+                </tr>
+              </thead>
+              <tbody id="masterItemBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- MASTER ACCOUNT -->
+        <div class="card" id="masterAccountCard">
+          <h3>Master Account (OFFICER / COORDINATOR)</h3>
+          <input type="hidden" id="accRow" value="" />
+          <div class="grid-2">
+            <div>
+              <label for="accUsername">Username</label>
+              <input type="text" id="accUsername" placeholder="Username login" />
+            </div>
+            <div>
+              <label for="accPassword">Password</label>
+              <input type="text" id="accPassword" placeholder="Password" />
+            </div>
+          </div>
+          <div class="grid-3">
+            <div>
+              <label for="accNama">Nama</label>
+              <input type="text" id="accNama" placeholder="Nama lengkap" />
+            </div>
+            <div>
+              <label for="accRole">Role</label>
+              <select id="accRole">
+                <option value="PICKER">PICKER</option>
+                <option value="OFFICER">OFFICER</option>
+                <option value="COORDINATOR">COORDINATOR</option>
+                <option value="ADMIN">ADMIN</option>
+                <option value="COW">COW</option>
+              </select>
+            </div>
+            <div>
+              <label for="accStatus">Status</label>
+              <select id="accStatus">
+                <option value="AKTIF">AKTIF</option>
+                <option value="NONAKTIF">NONAKTIF</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" id="saveAccBtn" class="btn-green" style="flex:1;" onclick="saveAccountSubmit()">Simpan Akun</button>
+            <button type="button" class="btn-light" style="flex:1;" onclick="resetAccountForm()">Reset</button>
+            <button type="button" class="btn-dark" style="flex:1;" onclick="loadAccounts()">Muat Akun</button>
+          </div>
+          <div id="accountMsg" class="status hidden"></div>
+          <div style="overflow-x:auto; margin-top:8px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>USERNAME</th>
+                  <th>NAMA</th>
+                  <th>ROLE</th>
+                  <th>STATUS</th>
+                  <th>AKSI</th>
+                </tr>
+              </thead>
+              <tbody id="accountBody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
   <script>
-    var currentUser = null;
-    var currentDiv = 'F';
-    var currentDate = '';
-    var activeReefers = [1, 2];
-    var allItems = [];
-    var activeItem = null;
-    var statusChartObj = null;
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwST_rLuXyDzCwzx3OWJCtpuxjO9YPB1t79Yqf-1db_E9P3FOvE2fZdGYguNigLlrZC/exec';
 
-    function fmtNum(n) { return Number(n || 0).toLocaleString('id-ID'); }
-    function fmtRp(n) {
-      var val = Math.round(Number(n || 0));
-      var sign = val > 0 ? '+' : (val < 0 ? '-' : '');
-      return sign + 'Rp ' + Math.abs(val).toLocaleString('id-ID');
-    }
+    const USER_STORAGE_KEY = 'PWA_SO_USER_V1';
+    const CRED_STORAGE_KEY = 'PWA_SO_SAVED_CRED_V1';
+    const QUEUE_STORAGE_KEY = 'PWA_SO_QUEUE_V1';
+    const MASTER_ITEMS_CACHE_KEY = 'PWA_SO_MASTER_ITEMS_V1';
 
-    function parseExcelNum(val) {
-      if (typeof val === 'number') return isNaN(val) ? 0 : val;
-      if (val === null || val === undefined) return 0;
-      var s = String(val).trim().replace(/\s+/g, '');
-      if (s === '' || s === '-') return 0;
-      if (s.indexOf(',') > -1 && s.indexOf('.') > -1) {
-        s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
-      } else if (s.indexOf(',') > -1) {
-        var parts = s.split(',');
-        s = (parts[1] && parts[1].length === 3) ? s.replace(/,/g, '') : s.replace(',', '.');
+    let currentUser = null;
+    let html5QrCode = null;
+    let isRunning = false;
+    let lastCode = '';
+    let lastScanAt = 0;
+    let lastDiffItems = [];
+    let lastDiffRes = null;
+    let lastDiffLoadedOnce = false;
+    let masterItemsList = [];
+    let pluOptionsList = [];
+    let accountsList = [];
+
+    (function init() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const todayStr = `${yyyy}-${mm}-${dd}`;
+      document.getElementById('tanggalInput').value = todayStr;
+      document.getElementById('ohDateInput').value = todayStr;
+
+      masterItemsList = getCachedMasterItems();
+      renderMasterItemTable();
+      renderSavedCredBox();
+
+      const savedUser = getSavedUser();
+      if (savedUser && savedUser.username) {
+        currentUser = savedUser;
+        showApp();
       }
-      var n = Number(s);
-      return isNaN(n) ? 0 : n;
-    }
+      renderQueue();
+    })();
 
-    function doLogin() {
-      var u = document.getElementById('loginUser').value.trim();
-      var p = document.getElementById('loginPin').value.trim();
-      var err = document.getElementById('loginErr');
-      var btn = document.getElementById('btnLogin');
-      if (!u || !p) {
-        err.innerText = 'Username dan PIN wajib diisi.';
-        err.classList.remove('hidden');
-        return;
+    function getSavedUser() {
+      try {
+        const raw = localStorage.getItem(USER_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
       }
-      err.classList.add('hidden');
-      btn.innerText = 'Memeriksa...';
-      btn.disabled = true;
-
-      google.script.run
-        .withSuccessHandler(function(res) {
-          btn.innerText = 'MASUK SISTEM';
-          btn.disabled = false;
-          if (!res || !res.ok) {
-            err.innerText = (res && res.message) ? res.message : 'Login gagal.';
-            err.classList.remove('hidden');
-            return;
-          }
-          currentUser = res;
-          initUI();
-        })
-        .withFailureHandler(function(error) {
-          btn.innerText = 'MASUK SISTEM';
-          btn.disabled = false;
-          err.innerText = 'Error server: ' + (error && error.message ? error.message : error);
-          err.classList.remove('hidden');
-        })
-        .loginUser(u, p);
     }
 
-    function doLogout() {
-      currentUser = null;
-      allItems = [];
-      document.getElementById('appView').classList.add('hidden');
-      document.getElementById('loginView').classList.remove('hidden');
-      document.getElementById('loginPin').value = '';
-      document.getElementById('loginErr').classList.add('hidden');
+    function getSavedCreds() {
+      try {
+        const raw = localStorage.getItem(CRED_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
     }
 
-    function initUI() {
-      document.getElementById('loginView').classList.add('hidden');
-      document.getElementById('appView').classList.remove('hidden');
-      var isAdmin = currentUser.role === 'ADMIN';
-      document.getElementById('roleBadge').innerText = currentUser.role;
-      document.getElementById('userGreeting').innerText = 'Login: ' + currentUser.name;
-      document.getElementById('adminDashboard').classList.toggle('hidden', !isAdmin);
-      document.getElementById('headerSelisihPill').classList.toggle('hidden', !isAdmin);
-      document.getElementById('uploadWrap').classList.toggle('hidden', !isAdmin);
-      document.getElementById('btnDownloadTop').classList.toggle('hidden', !isAdmin);
-      document.getElementById('divSwitchWrap').classList.toggle('hidden', !isAdmin);
-
-      currentDiv = isAdmin ? 'F' : currentUser.allowedDiv;
-      updateDivButtons();
-      refreshDates();
-    }
-
-    function setDiv(div) {
-      if (currentUser.role !== 'ADMIN' && div !== currentUser.allowedDiv) return;
-      currentDiv = div;
-      updateDivButtons();
-      refreshDates();
-    }
-
-    function updateDivButtons() {
-      ['F', 'R'].forEach(function(k) {
-        var el = document.getElementById('btnDiv' + k);
-        el.className = currentDiv === k
-          ? 'px-3 py-1.5 rounded-lg text-xs font-black bg-yellow-400 text-black border border-yellow-400 cursor-pointer'
-          : 'px-3 py-1.5 rounded-lg text-xs font-bold border border-zinc-700 bg-zinc-900 text-zinc-300 cursor-pointer';
-      });
-    }
-
-    function refreshDates() {
-      google.script.run
-        .withSuccessHandler(function(dates) {
-          var sel = document.getElementById('dateSelect');
-          sel.innerHTML = dates.map(function(d) {
-            return '<option value="' + d + '">' + d + '</option>';
-          }).join('');
-          currentDate = dates[0];
-          loadSO();
-        })
-        .getAvailableDates(currentDiv);
-    }
-
-    function loadSO() {
-      currentDate = document.getElementById('dateSelect').value;
-      document.getElementById('tableBody').innerHTML =
-        '<tr><td colspan="12" class="text-center py-8 text-zinc-500">Memuat data...</td></tr>';
-      google.script.run
-        .withSuccessHandler(function(res) {
-          activeReefers = (res && res.reefers) ? res.reefers : (currentDiv === 'F' ? [1, 2] : [3, 4, 5]);
-          allItems = (res && res.items) ? res.items : [];
-          renderTable();
-          if (currentUser.role === 'ADMIN') updateDashboard();
-        })
-        .withFailureHandler(function(err) {
-          document.getElementById('tableBody').innerHTML =
-            '<tr><td colspan="12" class="text-center py-8 text-rose-400">Error: ' + err.message + '</td></tr>';
-        })
-        .getSOData(currentDiv, currentDate, currentUser.role);
-    }
-
-    function renderTable() {
-      var isAdmin = currentUser.role === 'ADMIN';
-      var q = document.getElementById('searchBox').value.toLowerCase();
-      var rows = allItems.filter(function(it) {
-        return it.descp.toLowerCase().indexOf(q) > -1 ||
-               it.plu.toLowerCase().indexOf(q) > -1 ||
-               it.lokasi.toLowerCase().indexOf(q) > -1;
-      });
-      var rLabel = activeReefers.map(function(n) { return 'R' + n; }).join(' / ');
-      var head = document.getElementById('tableHead');
-      var body = document.getElementById('tableBody');
-
-      if (isAdmin) {
-        head.innerHTML =
-          '<tr>' +
-            '<th class="px-2 py-3">Lokasi</th>' +
-            '<th class="px-2 py-3">Nama Item</th>' +
-            '<th class="px-2 py-3 text-center">C2</th>' +
-            '<th class="px-2 py-3 text-right">OH GS</th>' +
-            '<th class="px-2 py-3 text-center">' + rLabel + ' (PCS)</th>' +
-            '<th class="px-2 py-3 text-right">Total Fisik</th>' +
-            '<th class="px-2 py-3 text-right">Selisih Qty</th>' +
-            '<th class="px-2 py-3 text-right">Selisih Rp</th>' +
-            '<th class="px-2 py-3 text-center">Status</th>' +
-          '</tr>';
+    function renderSavedCredBox() {
+      const cred = getSavedCreds();
+      const box = document.getElementById('savedCredBox');
+      if (cred && cred.username && cred.password) {
+        document.getElementById('savedCredLabel').textContent = cred.username;
+        document.getElementById('loginUsername').value = cred.username;
+        document.getElementById('loginPassword').value = cred.password;
+        box.classList.remove('hidden');
       } else {
-        head.innerHTML =
-          '<tr>' +
-            '<th class="px-3 py-3">Lokasi</th>' +
-            '<th class="px-3 py-3">Nama Item</th>' +
-            '<th class="px-3 py-3 text-center">C2</th>' +
-            '<th class="px-3 py-3 text-center">' + rLabel + '</th>' +
-            '<th class="px-3 py-3 text-right">Total Fisik</th>' +
-            '<th class="px-3 py-3 text-center">Aksi</th>' +
-          '</tr>';
+        box.classList.add('hidden');
       }
+    }
 
-      if (rows.length === 0) {
-        body.innerHTML = '<tr><td colspan="10" class="text-center py-8 text-zinc-500">Belum ada data di Divisi ' + currentDiv + ' tanggal ' + currentDate + '.</td></tr>';
+    function clearSavedCreds() {
+      localStorage.removeItem(CRED_STORAGE_KEY);
+      renderSavedCredBox();
+    }
+
+    function quickLoginSaved() {
+      const cred = getSavedCreds();
+      if (!cred || !cred.username || !cred.password) return;
+      document.getElementById('loginUsername').value = cred.username;
+      document.getElementById('loginPassword').value = cred.password;
+      handleLogin();
+    }
+
+    function showLoginMsg(text) {
+      const el = document.getElementById('loginMsg');
+      el.classList.remove('hidden');
+      el.textContent = text;
+    }
+
+    function showApp() {
+      document.getElementById('loginCard').classList.add('hidden');
+      document.getElementById('appArea').classList.remove('hidden');
+      const role = String(currentUser.role || '').toUpperCase();
+      document.getElementById('userBadge').textContent = `${currentUser.nama} (${role})`;
+
+      const isOfficerAdmin = ['OFFICER', 'COORDINATOR'].includes(role);
+      const canMasterItem = ['OFFICER', 'COW', 'ADMIN', 'COORDINATOR'].includes(role);
+      const canUploadOh = ['COW', 'ADMIN', 'OFFICER', 'COORDINATOR'].includes(role);
+
+      document.getElementById('uploadOhCard').classList.toggle('hidden', !canUploadOh);
+      document.getElementById('clearInputsCard').classList.toggle('hidden', !isOfficerAdmin);
+      document.getElementById('masterItemCard').classList.toggle('hidden', !canMasterItem);
+      document.getElementById('masterAccountCard').classList.toggle('hidden', !isOfficerAdmin);
+
+      if (canMasterItem && navigator.onLine) {
+        loadMasterItems(true);
+        loadPluOptions();
+      }
+    }
+
+    function switchTab(tab) {
+      document.getElementById('scanView').classList.toggle('hidden', tab !== 'scan');
+      document.getElementById('diffView').classList.toggle('hidden', tab !== 'diff');
+      document.getElementById('adminView').classList.toggle('hidden', tab !== 'admin');
+
+      document.getElementById('tabScanBtn').classList.toggle('active', tab === 'scan');
+      document.getElementById('tabDiffBtn').classList.toggle('active', tab === 'diff');
+      document.getElementById('tabAdminBtn').classList.toggle('active', tab === 'admin');
+
+      if (tab !== 'scan' && isRunning) {
+        stopCamera();
+      }
+    }
+
+    function handleLogin() {
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value.trim();
+      const savePass = document.getElementById('savePasswordChk').checked;
+
+      if (!username || !password) {
+        showLoginMsg('Username dan password wajib diisi.');
         return;
       }
 
-      body.innerHTML = rows.map(function(it) {
-        var rfSummary = it.reefers.map(function(rf) {
-          var sub = (Number(rf.ctn || 0) * it.c2) + Number(rf.pcs || 0);
-          return sub > 0 ? '<span class="inline-block bg-zinc-800 px-1.5 py-0.5 rounded text-[10px] mr-1 mb-0.5">R' + rf.num + ':<b>' + sub + '</b></span>' : '';
-        }).join('') || '<span class="text-zinc-600">—</span>';
-
-        if (isAdmin) {
-          var selColor = it.selisihQty === null ? 'text-zinc-500' :
-            it.selisihQty === 0 ? 'text-emerald-400' : it.selisihQty > 0 ? 'text-rose-400' : 'text-sky-400';
-          var badge = it.status === 'KLOP' ? 'bg-emerald-500/15 text-emerald-400' :
-            it.status === 'KURANG' ? 'bg-rose-500/15 text-rose-400' :
-            it.status === 'LEBIH' ? 'bg-sky-500/15 text-sky-400' : 'bg-zinc-800 text-zinc-400';
-          var selTxt = it.selisihQty === null ? '—' : ((it.selisihQty > 0 ? '+' : '') + fmtNum(it.selisihQty));
-
-          return '<tr class="hover:bg-zinc-900/60">' +
-            '<td class="px-2 py-2.5 font-mono text-yellow-400 font-bold">' + it.lokasi + '</td>' +
-            '<td class="px-2 py-2.5"><div class="font-bold text-white">' + it.descp + '</div><div class="text-[10px] text-zinc-500 font-mono">PLU: ' + it.plu + '</div></td>' +
-            '<td class="px-2 py-2.5 text-center font-mono">' + it.c2 + '</td>' +
-            '<td class="px-2 py-2.5 text-right font-mono font-bold">' + fmtNum(it.onHand) + '</td>' +
-            '<td class="px-2 py-2.5 text-center">' + rfSummary + '</td>' +
-            '<td class="px-2 py-2.5 text-right font-mono font-bold text-white">' + (it.fisik === null ? '—' : fmtNum(it.fisik)) + '</td>' +
-            '<td class="px-2 py-2.5 text-right font-mono font-bold ' + selColor + '">' + selTxt + '</td>' +
-            '<td class="px-2 py-2.5 text-right font-mono font-bold ' + selColor + '">' + (it.fisik === null ? '—' : fmtRp(it.selisihRp)) + '</td>' +
-            '<td class="px-2 py-2.5 text-center"><span class="px-2 py-0.5 rounded text-[10px] font-bold ' + badge + '">' + it.status + '</span></td>' +
-          '</tr>';
-        } else {
-          return '<tr class="hover:bg-zinc-900/60">' +
-            '<td class="px-3 py-3 font-mono text-yellow-400 font-bold">' + it.lokasi + '</td>' +
-            '<td class="px-3 py-3"><div class="font-bold text-white">' + it.descp + '</div><div class="text-[10px] text-zinc-500 font-mono">PLU: ' + it.plu + '</div></td>' +
-            '<td class="px-3 py-3 text-center font-mono text-yellow-300 font-bold">' + it.c2 + '</td>' +
-            '<td class="px-3 py-3 text-center">' + rfSummary + '</td>' +
-            '<td class="px-3 py-3 text-right font-mono font-bold text-white">' + (it.fisik === null ? '—' : fmtNum(it.fisik) + ' PCS') + '</td>' +
-            '<td class="px-3 py-3 text-center">' +
-              '<button type="button" onclick="openReeferModal(' + it.rowIndex + ')" class="bg-yellow-400 hover:bg-yellow-300 text-black font-bold px-3 py-1.5 rounded-lg text-[11px] cursor-pointer">' +
-                (it.fisik === null ? 'Input ' + rLabel : 'Edit') +
-              '</button>' +
-            '</td>' +
-          '</tr>';
-        }
-      }).join('');
-    }
-
-    function openReeferModal(rowIndex) {
-      activeItem = allItems.find(function(x) { return x.rowIndex === rowIndex; });
-      if (!activeItem) return;
-      document.getElementById('modalHeaderTag').innerText = 'Input Fisik Divisi ' + currentDiv + ' (Reefer ' + activeReefers.join(', ') + ')';
-      document.getElementById('modalItemTitle').innerText = activeItem.descp;
-      document.getElementById('modalItemMeta').innerText = 'PLU: ' + activeItem.plu + ' • Lokasi: ' + activeItem.lokasi + ' • C2: ' + activeItem.c2 + ' PCS/CTN';
-
-      document.getElementById('reeferInputs').innerHTML = activeItem.reefers.map(function(rf, i) {
-        return '<div class="grid grid-cols-12 gap-2 items-center bg-zinc-900/70 p-2 rounded-lg border border-zinc-800">' +
-          '<span class="col-span-3 text-xs font-bold text-yellow-400">Reefer ' + rf.num + '</span>' +
-          '<div class="col-span-3">' +
-            '<input id="rf-ctn-' + i + '" type="number" min="0" value="' + rf.ctn + '" placeholder="CTN" oninput="calcModalTotal()" class="input-dark w-full rounded px-2 py-1 text-xs text-center font-mono" />' +
-          '</div>' +
-          '<div class="col-span-3">' +
-            '<input id="rf-pcs-' + i + '" type="number" min="0" value="' + rf.pcs + '" placeholder="PCS" oninput="calcModalTotal()" class="input-dark w-full rounded px-2 py-1 text-xs text-center font-mono" />' +
-          '</div>' +
-          '<span id="rf-sub-' + i + '" class="col-span-3 text-right text-xs font-mono text-zinc-300">0 pcs</span>' +
-        '</div>';
-      }).join('');
-
-      calcModalTotal();
-      document.getElementById('reeferModal').classList.remove('hidden');
-    }
-
-    function closeReeferModal() {
-      document.getElementById('reeferModal').classList.add('hidden');
-      activeItem = null;
-    }
-
-    function calcModalTotal() {
-      if (!activeItem) return;
-      var total = 0;
-      for (var i = 0; i < activeItem.reefers.length; i++) {
-        var c = Number(document.getElementById('rf-ctn-' + i).value) || 0;
-        var p = Number(document.getElementById('rf-pcs-' + i).value) || 0;
-        var sub = (c * activeItem.c2) + p;
-        total += sub;
-        document.getElementById('rf-sub-' + i).innerText = fmtNum(sub) + ' pcs';
-      }
-      document.getElementById('modalTotalFisik').innerText = fmtNum(total) + ' PCS';
-    }
-
-    function saveReeferModal() {
-      if (!activeItem) return;
-      var reefers = [];
-      for (var i = 0; i < activeItem.reefers.length; i++) {
-        reefers.push({
-          num: activeItem.reefers[i].num,
-          ctn: document.getElementById('rf-ctn-' + i).value,
-          pcs: document.getElementById('rf-pcs-' + i).value
-        });
-      }
-      var btn = document.getElementById('btnModalSave');
+      const btn = document.getElementById('loginBtn');
       btn.disabled = true;
-      btn.innerText = 'Menyimpan...';
+      showLoginMsg('Memeriksa akun ke Google Sheets...');
 
-      google.script.run
-        .withSuccessHandler(function(res) {
-          btn.disabled = false;
-          btn.innerText = 'SIMPAN HASIL SO';
-          var idx = allItems.findIndex(function(x) { return x.rowIndex === res.rowIndex; });
-          if (idx > -1) allItems[idx] = Object.assign({}, allItems[idx], res);
-          closeReeferModal();
-          renderTable();
-        })
-        .withFailureHandler(function(err) {
-          btn.disabled = false;
-          btn.innerText = 'SIMPAN HASIL SO';
-          alert('Gagal menyimpan: ' + err.message);
-        })
-        .savePickerRecord({
-          div: currentDiv,
-          dateStr: currentDate,
-          rowIndex: activeItem.rowIndex,
-          reefers: reefers
-        });
-    }
-
-    function updateDashboard() {
-      var done = allItems.filter(function(x) { return x.fisik !== null; });
-      var selQty = done.reduce(function(a, b) { return a + (b.selisihQty || 0); }, 0);
-      var selRp = done.reduce(function(a, b) { return a + (b.selisihRp || 0); }, 0);
-      var pct = allItems.length ? Math.round((done.length / allItems.length) * 100) : 0;
-      var klop = done.filter(function(x) { return x.selisihQty === 0; }).length;
-      var selCnt = done.filter(function(x) { return x.selisihQty !== 0; }).length;
-
-      document.getElementById('hdrSelQty').innerText = (selQty > 0 ? '+' : '') + fmtNum(selQty) + ' PCS';
-      document.getElementById('hdrSelRp').innerText = fmtRp(selRp);
-      document.getElementById('dashTitle').innerText = 'DASHBOARD HASIL SO — DIVISI ' + currentDiv;
-      document.getElementById('dashSubtitle').innerText = 'Tanggal: ' + currentDate + ' • Reefer ' + activeReefers.join(', ');
-      document.getElementById('kpiPct').innerText = pct + '%';
-      document.getElementById('kpiDone').innerText = done.length + ' / ' + allItems.length + ' SKU';
-      document.getElementById('kpiSelQty').innerText = (selQty > 0 ? '+' : '') + fmtNum(selQty) + ' PCS';
-      document.getElementById('kpiSelRp').innerText = fmtRp(selRp);
-      document.getElementById('kpiKlopSel').innerText = klop + ' / ' + selCnt;
-
-      var belum = allItems.length - done.length;
-      if (statusChartObj) statusChartObj.destroy();
-      statusChartObj = new Chart(document.getElementById('statusChart'), {
-        type: 'doughnut',
-        data: {
-          labels: ['Klop', 'Selisih', 'Belum'],
-          datasets: [{ data: [klop, selCnt, belum], backgroundColor: ['#10B981', '#FACC15', '#3F3F46'], borderWidth: 0 }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom', labels: { color: '#D4D4D8', font: { size: 11 } } } }
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'login', username, password })
+      })
+      .then(r => r.json())
+      .then(res => {
+        btn.disabled = false;
+        if (res && res.success && res.user) {
+          currentUser = res.user;
+          localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(currentUser));
+          if (savePass) {
+            localStorage.setItem(CRED_STORAGE_KEY, JSON.stringify({ username, password }));
+            renderSavedCredBox();
+          }
+          showApp();
+        } else {
+          showLoginMsg((res && res.message) || 'Login gagal.');
         }
+      })
+      .catch(err => {
+        btn.disabled = false;
+        showLoginMsg('Gagal terhubung ke server: ' + err);
       });
     }
 
-    function handleFileUpload(e) {
-      var file = e.target.files[0];
-      if (!file) return;
-      var reader = new FileReader();
-      reader.onload = function(evt) {
-        var wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array', raw: true });
-        var ws = wb.Sheets[wb.SheetNames[0]];
-        var matrix = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
-        var headerIdx = matrix.findIndex(function(r) {
-          return r && r.some(function(c) { return String(c).trim().toUpperCase() === 'PLU'; });
-        });
-        if (headerIdx === -1) { alert('Header PLU tidak ditemukan!'); return; }
-        var headers = matrix[headerIdx].map(function(h) {
-          return String(h || '').trim().toUpperCase().replace(/\s+/g, '_');
-        });
-        var idx = function(col) { return headers.indexOf(col); };
-        var iPlu = idx('PLU'), iLok = idx('LOKASI'), iC2 = idx('C2'), iOh = idx('ON_HAND'), iAvg = idx('AVG2');
-        var iDesc = idx('DESCP') !== -1 ? idx('DESCP') : idx('DESC');
-        if (iOh === -1) { alert('Kolom ON_HAND tidak ditemukan!'); return; }
-
-        var parsed = [];
-        for (var i = headerIdx + 1; i < matrix.length; i++) {
-          var r = matrix[i];
-          if (!r || !r[iPlu]) continue;
-          parsed.push({
-            PLU: String(r[iPlu]).trim(),
-            LOKASI: String(r[iLok] || '').trim(),
-            DESCP: String(r[iDesc] || '').trim(),
-            C2: parseExcelNum(r[iC2]) || 1,
-            ON_HAND: parseExcelNum(r[iOh]),
-            AVG2: parseExcelNum(r[iAvg])
-          });
-        }
-
-        google.script.run
-          .withSuccessHandler(function(res) {
-            alert(
-              'Upload Berhasil (' + res.date + ')!\n' +
-              '• REPORT_SO_F: ' + res.countF + ' SKU (Total OH: ' + fmtNum(res.sumOhF) + ' PCS)\n' +
-              '• REPORT_SO_R: ' + res.countR + ' SKU (Total OH: ' + fmtNum(res.sumOhR) + ' PCS)'
-            );
-            refreshDates();
-          })
-          .withFailureHandler(function(err) { alert('Upload gagal: ' + err.message); })
-          .importOHData(parsed, currentDate);
-      };
-      reader.readAsArrayBuffer(file);
-      e.target.value = '';
+    function handleLogout() {
+      if (isRunning) stopCamera();
+      currentUser = null;
+      localStorage.removeItem(USER_STORAGE_KEY);
+      document.getElementById('appArea').classList.add('hidden');
+      document.getElementById('loginCard').classList.remove('hidden');
+      renderSavedCredBox();
     }
 
-    function downloadDashboardHD() {
-      var btn = document.getElementById('btnDownloadTop');
-      btn.innerText = 'Rendering...';
+    function evalRumus(raw) {
+      const cleaned = String(raw || '')
+        .replace(/[xX×]/g, '*')
+        .replace(/,/g, '.')
+        .replace(/[^0-9+\-*/().\s]/g, '')
+        .trim();
+      if (!cleaned) return 0;
+      try {
+        const res = Function('"use strict"; return (' + cleaned + ')')();
+        return (typeof res === 'number' && isFinite(res)) ? Math.max(0, Math.round(res)) : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    function updateFormulaPreview() {
+      const crt = evalRumus(document.getElementById('crtInput').value);
+      const pcs = evalRumus(document.getElementById('pcsInput').value);
+      document.getElementById('formulaPreview').innerHTML =
+        `Hasil hitung → CRT: <b>${crt}</b> | PCS: <b>${pcs}</b>`;
+    }
+
+    function setMsg(text) {
+      document.getElementById('msgBox').textContent = text;
+    }
+
+    function getCachedMasterItems() {
+      try {
+        const raw = localStorage.getItem(MASTER_ITEMS_CACHE_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function findMasterItemByCode(code) {
+      const clean = String(code || '').trim().toLowerCase();
+      if (!clean) return null;
+      return masterItemsList.find(it => {
+        const pluMatch = String(it.plu || '').trim().toLowerCase() === clean;
+        const bcList = String(it.barcode || '')
+          .split(',')
+          .map(b => b.trim().toLowerCase())
+          .filter(Boolean);
+        return pluMatch || bcList.includes(clean);
+      }) || null;
+    }
+
+    function previewMatchedMasterItem() {
+      const code = document.getElementById('kodeInput').value.trim();
+      const infoEl = document.getElementById('matchedItemInfo');
+      if (!code) {
+        infoEl.className = 'hint';
+        infoEl.style.background = '';
+        infoEl.style.color = '';
+        infoEl.style.padding = '';
+        infoEl.style.borderRadius = '';
+        infoEl.style.border = '';
+        infoEl.style.fontSize = '';
+        infoEl.textContent = 'Scan barcode PCS / CARTON atau ketik PLU untuk melihat nama item.';
+        return;
+      }
+
+      const match = findMasterItemByCode(code);
+      if (match) {
+        infoEl.className = '';
+        infoEl.style.background = '#e8f5e9';
+        infoEl.style.color = '#1b5e20';
+        infoEl.style.padding = '8px 10px';
+        infoEl.style.borderRadius = '6px';
+        infoEl.style.border = '1px solid #81c784';
+        infoEl.style.fontSize = '13px';
+        infoEl.innerHTML = `✅ <b>${match.desc}</b><br/>PLU: <b>${match.plu}</b> | Isi/CRT (C2): <b>${match.c2 || 1}</b> | ${match.supplier || '-'}`;
+      } else {
+        infoEl.className = '';
+        infoEl.style.background = '#fff3e0';
+        infoEl.style.color = '#e65100';
+        infoEl.style.padding = '8px 10px';
+        infoEl.style.borderRadius = '6px';
+        infoEl.style.border = '1px solid #ffb74d';
+        infoEl.style.fontSize = '12px';
+        infoEl.innerHTML = `⚠️ Barcode/PLU <b>${code}</b> belum ada di Master Item (tetap bisa disimpan).`;
+      }
+    }
+
+    function startCamera() {
+      if (isRunning) return;
+      if (typeof Html5Qrcode === 'undefined') {
+        setMsg('Library kamera belum termuat. Ketik PLU/Barcode manual.');
+        return;
+      }
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode('reader');
+      }
+      html5QrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 240, height: 140 } },
+        decodedText => {
+          const now = Date.now();
+          if (decodedText === lastCode && now - lastScanAt < 1500) return;
+          lastCode = decodedText;
+          lastScanAt = now;
+          const cleanCode = decodedText.trim();
+          document.getElementById('kodeInput').value = cleanCode;
+          previewMatchedMasterItem();
+          document.getElementById('crtInput').focus();
+          setMsg(`Terbaca: ${cleanCode}. Cek nama item, lalu isi Reefer, CRT, dan PCS.`);
+        },
+        () => {}
+      ).then(() => {
+        isRunning = true;
+        setMsg('Kamera belakang aktif. Arahkan ke barcode batang/QR.');
+      }).catch(err => {
+        setMsg('Kamera gagal dibuka: ' + err);
+      });
+    }
+
+    function stopCamera() {
+      if (!html5QrCode || !isRunning) return;
+      html5QrCode.stop().then(() => {
+        isRunning = false;
+        setMsg('Kamera dimatikan.');
+      }).catch(() => {});
+    }
+
+    function getQueue() {
+      try {
+        const raw = localStorage.getItem(QUEUE_STORAGE_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveQueue(list) {
+      localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(list || []));
+      renderQueue();
+    }
+
+    function renderQueue() {
+      const list = getQueue();
+      document.getElementById('countLabel').textContent = list.length;
+      const badge = document.getElementById('queueBadge');
+      badge.textContent = `Antrean: ${list.length}`;
+      badge.style.background = list.length > 0 ? '#b71c1c' : '#555';
+
+      document.getElementById('listBody').innerHTML = list.map(q => {
+        const e = q.entries[0] || {};
+        return `
+          <tr>
+            <td>${q.tanggal}<br/><small>${q.jenisSO}</small></td>
+            <td>${e.plu || ''}</td>
+            <td>${q.reefer}</td>
+            <td class="num">${e.crt || 0}</td>
+            <td class="num">${e.pcs || 0}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function simpanKeAntrean() {
+      if (!currentUser) return;
+      const tanggal = document.getElementById('tanggalInput').value;
+      const jenisSO = document.getElementById('jenisSOInput').value;
+      const reefer = document.getElementById('reeferInput').value;
+      const rawCode = document.getElementById('kodeInput').value.trim();
+      const crt = evalRumus(document.getElementById('crtInput').value);
+      const pcs = evalRumus(document.getElementById('pcsInput').value);
+
+      if (!tanggal) {
+        setMsg('Tanggal SO wajib diisi.');
+        return;
+      }
+      if (!rawCode) {
+        setMsg('Kode Barcode / PLU masih kosong.');
+        return;
+      }
+      if (crt === 0 && pcs === 0) {
+        setMsg('Isi CRT atau PCS minimal lebih dari 0.');
+        return;
+      }
+
+      const match = findMasterItemByCode(rawCode);
+      const finalPlu = match && match.plu ? match.plu : rawCode;
+
+      const payload = {
+        syncId: `PWA_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        tanggal,
+        jenisSO,
+        reefer,
+        userRole: currentUser.role,
+        userName: currentUser.nama,
+        entries: [{
+          plu: finalPlu,
+          desc: match ? match.desc : '',
+          klp: match && match.supplier ? `${match.supplier} | ${match.c2 || 1} | ITEM` : '',
+          c2: match ? match.c2 : undefined,
+          avg: match ? match.avg : undefined,
+          lokasi: match ? match.lokasi : undefined,
+          crt,
+          pcs
+        }]
+      };
+
+      const queue = getQueue();
+      queue.unshift(payload);
+      saveQueue(queue);
+
+      document.getElementById('kodeInput').value = '';
+      document.getElementById('crtInput').value = '0';
+      document.getElementById('pcsInput').value = '0';
+      previewMatchedMasterItem();
+      updateFormulaPreview();
+      document.getElementById('kodeInput').focus();
+      setMsg(`Tersimpan di HP: ${finalPlu} (${reefer}) | CRT: ${crt}, PCS: ${pcs}`);
+    }
+
+    function syncToServer() {
+      const queue = getQueue();
+      if (queue.length === 0) {
+        setMsg('Tidak ada antrean untuk dikirim.');
+        return;
+      }
+      if (!navigator.onLine) {
+        setMsg('Masih offline. Keluar dari reefer dulu lalu tekan Kirim ke Sheet.');
+        return;
+      }
+
+      const btn = document.getElementById('syncBtn');
       btn.disabled = true;
-      html2canvas(document.getElementById('captureArea'), {
-        backgroundColor: '#09090B', scale: 3, useCORS: true
-      }).then(function(canvas) {
-        var a = document.createElement('a');
-        a.download = 'Dashboard_SO_' + currentDiv + '_' + currentDate + '.png';
-        a.href = canvas.toDataURL('image/png', 1.0);
-        a.click();
-      }).finally(function() {
-        btn.innerText = 'Download HD';
+      setMsg(`Mengirim ${queue.length} antrean ke Google Sheets...`);
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'sync', queue })
+      })
+      .then(r => r.json())
+      .then(res => {
         btn.disabled = false;
+        const syncedIds = (res && Array.isArray(res.syncedIds)) ? res.syncedIds : [];
+        if (syncedIds.length > 0) {
+          const remaining = getQueue().filter(item => !syncedIds.includes(item.syncId));
+          saveQueue(remaining);
+        }
+        setMsg((res && res.message) || 'Sinkronisasi selesai.');
+      })
+      .catch(err => {
+        btn.disabled = false;
+        setMsg('Gagal kirim ke server (data tetap aman di HP): ' + err);
+      });
+    }
+
+    function hapusSemuaAntrean() {
+      if (confirm('Hapus semua antrean di HP?')) {
+        saveQueue([]);
+        setMsg('Antrean di HP sudah dikosongkan.');
+      }
+    }
+
+    function loadDiscrepancies() {
+      if (!currentUser) return;
+      if (!navigator.onLine) {
+        document.getElementById('diffStatus').textContent = 'Tidak ada sinyal. Cek Selisih membutuhkan koneksi internet.';
+        return;
+      }
+
+      const tanggal = document.getElementById('tanggalInput').value;
+      const jenisSO = document.getElementById('jenisSOInput').value;
+      const supplier = document.getElementById('supplierFilterSelect').value || 'ALL';
+      const btn = document.getElementById('loadDiffBtn');
+      btn.disabled = true;
+      document.getElementById('diffStatus').textContent = 'Memuat data selisih...';
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'diff',
+          tanggal,
+          jenisSO,
+          supplier,
+          userRole: currentUser.role
+        })
+      })
+      .then(r => r.json())
+      .then(res => {
+        btn.disabled = false;
+        if (!res || !res.success) {
+          document.getElementById('diffStatus').textContent = (res && res.message) || 'Gagal memuat selisih.';
+          document.getElementById('diffBody').innerHTML = '';
+          return;
+        }
+        lastDiffLoadedOnce = true;
+        lastDiffRes = res;
+        populateSupplierDropdown(res.suppliers || [], supplier);
+        renderDiffTable(res);
+      })
+      .catch(err => {
+        btn.disabled = false;
+        document.getElementById('diffStatus').textContent = 'Error memuat selisih: ' + err;
+      });
+    }
+
+    function populateSupplierDropdown(suppliers, currentVal) {
+      const sel = document.getElementById('supplierFilterSelect');
+      const prev = currentVal || 'ALL';
+      let html = '<option value="ALL">SEMUA SUPPLIER</option>';
+      suppliers.forEach(sup => {
+        const esc = String(sup).replace(/"/g, '&quot;');
+        html += `<option value="${esc}">${sup}</option>`;
+      });
+      sel.innerHTML = html;
+      const exists = Array.from(sel.options).some(o => o.value === prev);
+      sel.value = exists ? prev : 'ALL';
+    }
+
+    function extractFirstReeferCode(reeferText) {
+      const match = String(reeferText || '').toUpperCase().match(/\bR[1-6]\b/);
+      return match ? match[0] : 'R1';
+    }
+
+    function openEditDiff(idx) {
+      const item = lastDiffItems[idx];
+      if (!item) return;
+
+      document.getElementById('editPlu').value = item.plu || '';
+      document.getElementById('editReefer').value = extractFirstReeferCode(item.reeferInfo);
+      document.getElementById('editCrt').value = '0';
+      document.getElementById('editPcs').value = '0';
+      document.getElementById('replaceExistingDiff').checked = false;
+
+      const msgEl = document.getElementById('editDiffMsg');
+      msgEl.classList.add('hidden');
+      msgEl.textContent = '';
+
+      document.getElementById('editDiffBox').classList.remove('hidden');
+      document.getElementById('editCrt').focus();
+      document.getElementById('editDiffBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function closeEditDiff() {
+      document.getElementById('editDiffBox').classList.add('hidden');
+    }
+
+    function saveEditedDiff() {
+      if (!currentUser) return;
+      if (!navigator.onLine) {
+        const msgEl = document.getElementById('editDiffMsg');
+        msgEl.classList.remove('hidden');
+        msgEl.textContent = 'Tidak ada sinyal. Edit selisih langsung membutuhkan koneksi internet.';
+        return;
+      }
+
+      const tanggal = document.getElementById('tanggalInput').value;
+      const jenisSO = document.getElementById('jenisSOInput').value;
+      const plu = document.getElementById('editPlu').value.trim();
+      const reefer = document.getElementById('editReefer').value;
+      const crt = evalRumus(document.getElementById('editCrt').value);
+      const pcs = evalRumus(document.getElementById('editPcs').value);
+      const replaceExisting = document.getElementById('replaceExistingDiff').checked;
+
+      if (!plu) return;
+      if (!replaceExisting && crt === 0 && pcs === 0) {
+        const msgEl = document.getElementById('editDiffMsg');
+        msgEl.classList.remove('hidden');
+        msgEl.textContent = 'Isi CRT atau PCS minimal lebih dari 0 untuk menambah qty.';
+        return;
+      }
+
+      const btn = document.getElementById('saveEditDiffBtn');
+      const msgEl = document.getElementById('editDiffMsg');
+      btn.disabled = true;
+      msgEl.classList.remove('hidden');
+      msgEl.textContent = 'Menyimpan perubahan ke Google Sheets...';
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'edit_diff',
+          tanggal,
+          jenisSO,
+          userRole: currentUser.role,
+          plu,
+          reefer,
+          crt,
+          pcs,
+          replaceExisting
+        })
+      })
+      .then(r => r.json())
+      .then(res => {
+        btn.disabled = false;
+        if (!res || !res.success) {
+          msgEl.textContent = (res && res.message) || 'Gagal menyimpan perubahan.';
+          return;
+        }
+        msgEl.textContent = res.message || 'Perubahan tersimpan.';
+        closeEditDiff();
+        loadDiscrepancies();
+      })
+      .catch(err => {
+        btn.disabled = false;
+        msgEl.textContent = 'Error menyimpan edit: ' + err;
+      });
+    }
+
+    function renderDiffTable(res) {
+      const items = Array.isArray(res.items) ? res.items : [];
+      lastDiffItems = items;
+      const isPickerView = Boolean(res.isPickerView);
+
+      document.getElementById('diffHead').innerHTML = isPickerView
+        ? `<tr>
+             <th>PLU</th>
+             <th>SUPPLIER / DESC</th>
+             <th>REEFER</th>
+             <th>AKSI</th>
+           </tr>`
+        : `<tr>
+             <th>PLU</th>
+             <th>SUPPLIER / DESC</th>
+             <th class="num">OH GS</th>
+             <th class="num">FISIK</th>
+             <th class="num">SELISIH</th>
+             <th>REEFER</th>
+             <th>AKSI</th>
+           </tr>`;
+
+      document.getElementById('diffBody').innerHTML = items.map((it, idx) => {
+        const reeferText = it.reeferInfo || '-';
+        const supDesc = `<b>${it.supplier || '-'}</b><br/><small>${it.desc || ''}</small>`;
+        const aksiBtn = `<button type="button" class="btn-light" style="padding:4px 8px; font-size:11px;" onclick="openEditDiff(${idx})">Edit</button>`;
+
+        if (isPickerView) {
+          return `<tr>
+            <td>${it.plu || ''}</td>
+            <td>${supDesc}</td>
+            <td>${reeferText}</td>
+            <td>${aksiBtn}</td>
+          </tr>`;
+        }
+        return `<tr>
+          <td>${it.plu || ''}</td>
+          <td>${supDesc}</td>
+          <td class="num">${it.ohGs ?? 0}</td>
+          <td class="num">${it.fisik ?? 0}</td>
+          <td class="num"><b>${it.selisih ?? 0}</b></td>
+          <td>${reeferText}</td>
+          <td>${aksiBtn}</td>
+        </tr>`;
+      }).join('');
+
+      const supVal = document.getElementById('supplierFilterSelect').value || 'ALL';
+      const sumText = isPickerView
+        ? ' (qty selisih disembunyikan untuk PICKER)'
+        : ` | Total Selisih: ${res.sumSelisih ?? 0}`;
+      document.getElementById('diffStatus').textContent =
+        `Menampilkan ${items.length} item [${supVal}] untuk role ${currentUser.role}${sumText}.`;
+    }
+
+    function downloadDiffImage() {
+      if (!lastDiffItems || lastDiffItems.length === 0) {
+        alert('Muat data selisih terlebih dahulu sebelum mengunduh gambar.');
+        return;
+      }
+
+      const tanggal = document.getElementById('tanggalInput').value;
+      const jenisSO = document.getElementById('jenisSOInput').value;
+      const supplier = document.getElementById('supplierFilterSelect').value || 'ALL';
+      const isPickerView = Boolean(lastDiffRes && lastDiffRes.isPickerView);
+
+      const rowsToDraw = lastDiffItems.slice(0, 60);
+      const rowH = 28;
+      const headerH = 88;
+      const width = isPickerView ? 780 : 940;
+      const height = headerH + (rowsToDraw.length + 1) * rowH + 24;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.fillStyle = '#111111';
+      ctx.fillRect(0, 0, width, 62);
+      ctx.fillStyle = '#ffeb3b';
+      ctx.font = 'bold 18px Arial';
+      ctx.fillText(`SELISIH SO - ${jenisSO} (${tanggal})`, 16, 26);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '13px Arial';
+      const sumInfo = isPickerView ? 'Role: PICKER' : `Supplier: ${supplier} | Total Selisih: ${lastDiffRes.sumSelisih ?? 0}`;
+      ctx.fillText(sumInfo, 16, 48);
+
+      const yHead = 72;
+      ctx.fillStyle = '#222222';
+      ctx.fillRect(12, yHead, width - 24, rowH);
+      ctx.fillStyle = '#ffeb3b';
+      ctx.font = 'bold 12px Arial';
+
+      if (isPickerView) {
+        ctx.fillText('PLU', 20, yHead + 18);
+        ctx.fillText('SUPPLIER / DESC', 120, yHead + 18);
+        ctx.fillText('REEFER', 490, yHead + 18);
+      } else {
+        ctx.fillText('PLU', 20, yHead + 18);
+        ctx.fillText('SUPPLIER / DESC', 115, yHead + 18);
+        ctx.fillText('OH GS', 440, yHead + 18);
+        ctx.fillText('FISIK', 515, yHead + 18);
+        ctx.fillText('SELISIH', 585, yHead + 18);
+        ctx.fillText('REEFER', 665, yHead + 18);
+      }
+
+      rowsToDraw.forEach((it, i) => {
+        const y = yHead + (i + 1) * rowH;
+        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#f4f6f8';
+        ctx.fillRect(12, y, width - 24, rowH);
+        ctx.strokeStyle = '#d0d7de';
+        ctx.strokeRect(12, y, width - 24, rowH);
+
+        ctx.fillStyle = '#111111';
+        ctx.font = '12px Arial';
+        const label = `${it.supplier || '-'} - ${it.desc || ''}`.slice(0, 44);
+
+        if (isPickerView) {
+          ctx.fillText(String(it.plu || ''), 20, y + 18);
+          ctx.fillText(label, 120, y + 18);
+          ctx.fillText(String(it.reeferInfo || '-').slice(0, 42), 490, y + 18);
+        } else {
+          ctx.fillText(String(it.plu || ''), 20, y + 18);
+          ctx.fillText(label, 115, y + 18);
+          ctx.fillText(String(it.ohGs ?? 0), 440, y + 18);
+          ctx.fillText(String(it.fisik ?? 0), 515, y + 18);
+          ctx.font = 'bold 12px Arial';
+          ctx.fillText(String(it.selisih ?? 0), 585, y + 18);
+          ctx.font = '12px Arial';
+          ctx.fillText(String(it.reeferInfo || '-').slice(0, 38), 665, y + 18);
+        }
+      });
+
+      const link = document.createElement('a');
+      link.download = `SELISIH_${jenisSO}_${tanggal}_${supplier}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    function parseCsvLines(text) {
+      const lines = String(text || '').split(/\r?\n/).filter(l => l.trim() !== '');
+      return lines.map(line => {
+        const out = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            inQuotes = !inQuotes;
+          } else if ((ch === ',' || ch === ';') && !inQuotes) {
+            out.push(cur.trim());
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        out.push(cur.trim());
+        return out;
+      });
+    }
+
+    function handleOhFileSelected(ev) {
+      const file = ev && ev.target && ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        document.getElementById('ohCsvText').value = e.target.result || '';
+      };
+      reader.readAsText(file);
+    }
+
+    function uploadOhSubmit() {
+      if (!currentUser || !navigator.onLine) return;
+      const uploadDate = document.getElementById('ohDateInput').value || document.getElementById('tanggalInput').value;
+      const csvRaw = document.getElementById('ohCsvText').value;
+      const rows = parseCsvLines(csvRaw);
+
+      if (rows.length <= 1) {
+        const el = document.getElementById('uploadOhMsg');
+        el.classList.remove('hidden');
+        el.textContent = 'Pilih file CSV OH atau tempel data CSV terlebih dahulu.';
+        return;
+      }
+
+      const btn = document.getElementById('uploadOhBtn');
+      const el = document.getElementById('uploadOhMsg');
+      btn.disabled = true;
+      el.classList.remove('hidden');
+      el.textContent = 'Mengupload OH ke Google Sheets...';
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'upload_oh',
+          rows,
+          uploadDate,
+          userRole: currentUser.role
+        })
+      })
+      .then(r => r.json())
+      .then(res => {
+        btn.disabled = false;
+        el.textContent = (res && res.message) || 'Selesai upload OH.';
+        loadPluOptions();
+      })
+      .catch(err => {
+        btn.disabled = false;
+        el.textContent = 'Gagal upload OH: ' + err;
+      });
+    }
+
+    function clearInputsSubmit() {
+      if (!currentUser || !navigator.onLine) return;
+      const tanggal = document.getElementById('tanggalInput').value;
+      const jenisSO = document.getElementById('jenisSOInput').value;
+      const reefer = document.getElementById('clearReeferSelect').value;
+      const plu = document.getElementById('clearPluInput').value.trim();
+
+      if (!confirm(`Hapus inputan ${jenisSO} tanggal ${tanggal} (${reefer}${plu ? ', PLU ' + plu : ''})?`)) return;
+
+      const btn = document.getElementById('clearInputsBtn');
+      const el = document.getElementById('clearInputsMsg');
+      btn.disabled = true;
+      el.classList.remove('hidden');
+      el.textContent = 'Menghapus inputan...';
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'clear_inputs',
+          tanggal,
+          jenisSO,
+          reefer,
+          plu,
+          userRole: currentUser.role,
+          userName: currentUser.nama
+        })
+      })
+      .then(r => r.json())
+      .then(res => {
+        btn.disabled = false;
+        el.textContent = (res && res.message) || 'Selesai.';
+      })
+      .catch(err => {
+        btn.disabled = false;
+        el.textContent = 'Gagal hapus inputan: ' + err;
+      });
+    }
+
+    function loadPluOptions() {
+      if (!currentUser || !navigator.onLine) return;
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'get_plu_options', userRole: currentUser.role })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res && res.success && Array.isArray(res.options)) {
+          pluOptionsList = res.options;
+          const sel = document.getElementById('miPluSelect');
+          if (!sel) return;
+          sel.innerHTML = '<option value="">-- Pilih PLU --</option>' +
+            pluOptionsList.map((it, idx) =>
+              `<option value="${idx}">${it.plu} - ${it.desc} ${it.barcode ? '[BC: ' + it.barcode + ']' : ''}</option>`
+            ).join('');
+        }
+      })
+      .catch(() => {});
+    }
+
+    function onSelectPluMaster() {
+      const idx = document.getElementById('miPluSelect').value;
+      if (idx === '') return;
+      const it = pluOptionsList[Number(idx)];
+      if (!it) return;
+
+      document.getElementById('miRow').value = it.row || '';
+      document.getElementById('miPlu').value = it.plu || '';
+      document.getElementById('miBarcode').value = it.barcode || '';
+      document.getElementById('miDesc').value = it.desc || '';
+      document.getElementById('miSupplier').value = it.supplier || '';
+      document.getElementById('miC2').value = it.c2 || 1;
+      document.getElementById('miAvg').value = it.avg || 0;
+      document.getElementById('miLokasi').value = it.lokasi || '';
+      document.getElementById('miBarcode').focus();
+    }
+
+    function loadMasterItems(silent) {
+      if (!currentUser || !navigator.onLine) return;
+      const el = document.getElementById('masterItemMsg');
+      if (!silent) {
+        el.classList.remove('hidden');
+        el.textContent = 'Memuat master item...';
+      }
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'get_master_items', userRole: currentUser.role })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res && res.success && Array.isArray(res.items)) {
+          masterItemsList = res.items;
+          localStorage.setItem(MASTER_ITEMS_CACHE_KEY, JSON.stringify(masterItemsList));
+          renderMasterItemTable();
+          previewMatchedMasterItem();
+          if (!silent) el.textContent = `Memuat ${masterItemsList.length} master item.`;
+        }
+      })
+      .catch(err => {
+        if (!silent) el.textContent = 'Gagal memuat master item: ' + err;
+      });
+    }
+
+    function renderMasterItemTable() {
+      document.getElementById('masterItemBody').innerHTML = masterItemsList.map((it, idx) => `
+        <tr>
+          <td>${it.barcode || ''}</td>
+          <td>${it.plu || ''}</td>
+          <td>${it.desc || ''}</td>
+          <td>${it.supplier || ''}</td>
+          <td>
+            <button type="button" class="btn-light" style="padding:3px 6px; font-size:11px;" onclick="editMasterItemRow(${idx})">Edit</button>
+            <button type="button" class="btn-red" style="padding:3px 6px; font-size:11px;" onclick="deleteMasterItemRow(${it.row})">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function editMasterItemRow(idx) {
+      const it = masterItemsList[idx];
+      if (!it) return;
+      document.getElementById('miRow').value = it.row || '';
+      document.getElementById('miBarcode').value = it.barcode || '';
+      document.getElementById('miPlu').value = it.plu || '';
+      document.getElementById('miDesc').value = it.desc || '';
+      document.getElementById('miSupplier').value = it.supplier || '';
+      document.getElementById('miC2').value = it.c2 || 1;
+      document.getElementById('miAvg').value = it.avg || 0;
+      document.getElementById('miLokasi').value = it.lokasi || '';
+    }
+
+    function resetMasterItemForm() {
+      document.getElementById('miRow').value = '';
+      document.getElementById('miPluSelect').value = '';
+      document.getElementById('miBarcode').value = '';
+      document.getElementById('miPlu').value = '';
+      document.getElementById('miDesc').value = '';
+      document.getElementById('miSupplier').value = '';
+      document.getElementById('miC2').value = '1';
+      document.getElementById('miAvg').value = '0';
+      document.getElementById('miLokasi').value = '';
+    }
+
+    function saveMasterItemSubmit() {
+      if (!currentUser || !navigator.onLine) return;
+      const item = {
+        row: document.getElementById('miRow').value,
+        barcode: document.getElementById('miBarcode').value.trim(),
+        plu: document.getElementById('miPlu').value.trim(),
+        desc: document.getElementById('miDesc').value.trim(),
+        supplier: document.getElementById('miSupplier').value.trim(),
+        c2: document.getElementById('miC2').value,
+        avg: document.getElementById('miAvg').value,
+        lokasi: document.getElementById('miLokasi').value.trim()
+      };
+
+      const btn = document.getElementById('saveMiBtn');
+      const el = document.getElementById('masterItemMsg');
+      btn.disabled = true;
+      el.classList.remove('hidden');
+      el.textContent = 'Menyimpan master item...';
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'save_master_item', item, userRole: currentUser.role })
+      })
+      .then(r => r.json())
+      .then(res => {
+        btn.disabled = false;
+        el.textContent = (res && res.message) || 'Tersimpan.';
+        if (res && res.success) {
+          resetMasterItemForm();
+          loadMasterItems(true);
+          loadPluOptions();
+        }
+      })
+      .catch(err => {
+        btn.disabled = false;
+        el.textContent = 'Gagal simpan master item: ' + err;
+      });
+    }
+
+    function deleteMasterItemRow(row) {
+      if (!row || !confirm('Hapus master item baris ini?')) return;
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'delete_master_item', row, userRole: currentUser.role })
+      })
+      .then(r => r.json())
+      .then(() => {
+        loadMasterItems(true);
+        loadPluOptions();
+      });
+    }
+
+    function loadAccounts() {
+      if (!currentUser || !navigator.onLine) return;
+      const el = document.getElementById('accountMsg');
+      el.classList.remove('hidden');
+      el.textContent = 'Memuat daftar akun...';
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'get_accounts', userRole: currentUser.role })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res && res.success && Array.isArray(res.accounts)) {
+          accountsList = res.accounts;
+          renderAccountTable();
+          el.textContent = `Memuat ${accountsList.length} akun.`;
+        } else {
+          el.textContent = (res && res.message) || 'Gagal memuat akun.';
+        }
+      })
+      .catch(err => {
+        el.textContent = 'Error memuat akun: ' + err;
+      });
+    }
+
+    function renderAccountTable() {
+      document.getElementById('accountBody').innerHTML = accountsList.map((a, idx) => `
+        <tr>
+          <td>${a.username}</td>
+          <td>${a.nama}</td>
+          <td>${a.role}</td>
+          <td>${a.status}</td>
+          <td>
+            <button type="button" class="btn-light" style="padding:3px 6px; font-size:11px;" onclick="editAccountRow(${idx})">Edit</button>
+            <button type="button" class="btn-red" style="padding:3px 6px; font-size:11px;" onclick="deleteAccountRow(${a.row})">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function editAccountRow(idx) {
+      const a = accountsList[idx];
+      if (!a) return;
+      document.getElementById('accRow').value = a.row || '';
+      document.getElementById('accUsername').value = a.username || '';
+      document.getElementById('accPassword').value = a.password || '';
+      document.getElementById('accNama').value = a.nama || '';
+      document.getElementById('accRole').value = a.role || 'PICKER';
+      document.getElementById('accStatus').value = a.status || 'AKTIF';
+    }
+
+    function resetAccountForm() {
+      document.getElementById('accRow').value = '';
+      document.getElementById('accUsername').value = '';
+      document.getElementById('accPassword').value = '';
+      document.getElementById('accNama').value = '';
+      document.getElementById('accRole').value = 'PICKER';
+      document.getElementById('accStatus').value = 'AKTIF';
+    }
+
+    function saveAccountSubmit() {
+      if (!currentUser || !navigator.onLine) return;
+      const account = {
+        row: document.getElementById('accRow').value,
+        username: document.getElementById('accUsername').value.trim(),
+        password: document.getElementById('accPassword').value.trim(),
+        nama: document.getElementById('accNama').value.trim(),
+        role: document.getElementById('accRole').value,
+        status: document.getElementById('accStatus').value
+      };
+
+      const btn = document.getElementById('saveAccBtn');
+      const el = document.getElementById('accountMsg');
+      btn.disabled = true;
+      el.classList.remove('hidden');
+      el.textContent = 'Menyimpan akun...';
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'save_account', account, userRole: currentUser.role })
+      })
+      .then(r => r.json())
+      .then(res => {
+        btn.disabled = false;
+        el.textContent = (res && res.message) || 'Tersimpan.';
+        if (res && res.success) {
+          resetAccountForm();
+          loadAccounts();
+        }
+      })
+      .catch(err => {
+        btn.disabled = false;
+        el.textContent = 'Gagal simpan akun: ' + err;
+      });
+    }
+
+    function deleteAccountRow(row) {
+      if (!row || !confirm('Hapus akun baris ini?')) return;
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'delete_account', row, userRole: currentUser.role })
+      })
+      .then(r => r.json())
+      .then(() => loadAccounts());
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
     }
   </script>
