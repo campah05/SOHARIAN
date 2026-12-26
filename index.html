@@ -295,7 +295,7 @@
               <thead>
                 <tr>
                   <th>TGL / JENIS</th>
-                  <th>PLU</th>
+                  <th>ITEM</th>
                   <th>REEFER</th>
                   <th class="num">CRT</th>
                   <th class="num">PCS</th>
@@ -375,7 +375,7 @@
               <thead id="diffHead">
                 <tr>
                   <th>PLU</th>
-                  <th>SUPPLIER / DESC</th>
+                  <th>DESKRIPSI ITEM</th>
                   <th>REEFER</th>
                   <th>AKSI</th>
                 </tr>
@@ -665,10 +665,12 @@
       document.getElementById('masterItemCard').classList.toggle('hidden', !canMasterItem);
       document.getElementById('masterAccountCard').classList.toggle('hidden', !isOfficerAdmin);
 
+      // Semua role yang login (termasuk PICKER) otomatis mengunduh daftar barcode untuk scan
       if (navigator.onLine) {
         loadMasterItems(true);
       }
 
+      // Pilihan PLU untuk kelola Master Item tetap hanya untuk role admin/master item
       if (canMasterItem && navigator.onLine) {
         loadPluOptions();
       }
@@ -810,7 +812,7 @@
         infoEl.style.borderRadius = '6px';
         infoEl.style.border = '1px solid #81c784';
         infoEl.style.fontSize = '13px';
-        infoEl.innerHTML = `✅ <b>${match.desc}</b><br/>PLU: <b>${match.plu}</b> | Isi/CRT (C2): <b>${match.c2 || 1}</b> | ${match.supplier || '-'}`;
+        infoEl.innerHTML = `✅ <b>${match.desc}</b><br/>PLU: <b>${match.plu}</b> | Isi/CRT (C2): <b>${match.c2 || 1}</b>`;
       } else {
         infoEl.className = '';
         infoEl.style.background = '#fff3e0';
@@ -890,7 +892,7 @@
         return `
           <tr>
             <td>${q.tanggal}<br/><small>${q.jenisSO}</small></td>
-            <td>${e.plu || ''}</td>
+            <td><b>${e.plu || ''}</b>${e.desc ? `<br/><small>${e.desc}</small>` : ''}</td>
             <td>${q.reefer}</td>
             <td class="num">${e.crt || 0}</td>
             <td class="num">${e.pcs || 0}</td>
@@ -953,7 +955,8 @@
       previewMatchedMasterItem();
       updateFormulaPreview();
       document.getElementById('kodeInput').focus();
-      setMsg(`Tersimpan di HP: ${finalPlu} (${reefer}) | CRT: ${crt}, PCS: ${pcs}`);
+      const itemLabel = match && match.desc ? `${finalPlu} - ${match.desc}` : finalPlu;
+      setMsg(`Tersimpan di HP: ${itemLabel} (${reefer}) | CRT: ${crt}, PCS: ${pcs}`);
     }
 
     function syncToServer() {
@@ -1155,13 +1158,13 @@
       document.getElementById('diffHead').innerHTML = isPickerView
         ? `<tr>
              <th>PLU</th>
-             <th>SUPPLIER / DESC</th>
+             <th>DESKRIPSI ITEM</th>
              <th>REEFER</th>
              <th>AKSI</th>
            </tr>`
         : `<tr>
              <th>PLU</th>
-             <th>SUPPLIER / DESC</th>
+             <th>DESKRIPSI ITEM</th>
              <th class="num">OH GS</th>
              <th class="num">FISIK</th>
              <th class="num">SELISIH</th>
@@ -1171,20 +1174,20 @@
 
       document.getElementById('diffBody').innerHTML = items.map((it, idx) => {
         const reeferText = it.reeferInfo || '-';
-        const supDesc = `<b>${it.supplier || '-'}</b><br/><small>${it.desc || ''}</small>`;
+        const itemDesc = `${it.desc || '-'}`;
         const aksiBtn = `<button type="button" class="btn-light" style="padding:4px 8px; font-size:11px;" onclick="openEditDiff(${idx})">Edit</button>`;
 
         if (isPickerView) {
           return `<tr>
             <td>${it.plu || ''}</td>
-            <td>${supDesc}</td>
+            <td>${itemDesc}</td>
             <td>${reeferText}</td>
             <td>${aksiBtn}</td>
           </tr>`;
         }
         return `<tr>
           <td>${it.plu || ''}</td>
-          <td>${supDesc}</td>
+          <td>${itemDesc}</td>
           <td class="num">${it.ohGs ?? 0}</td>
           <td class="num">${it.fisik ?? 0}</td>
           <td class="num"><b>${it.selisih ?? 0}</b></td>
@@ -1244,11 +1247,11 @@
 
       if (isPickerView) {
         ctx.fillText('PLU', 20, yHead + 18);
-        ctx.fillText('SUPPLIER / DESC', 120, yHead + 18);
+        ctx.fillText('DESKRIPSI ITEM', 120, yHead + 18);
         ctx.fillText('REEFER', 490, yHead + 18);
       } else {
         ctx.fillText('PLU', 20, yHead + 18);
-        ctx.fillText('SUPPLIER / DESC', 115, yHead + 18);
+        ctx.fillText('DESKRIPSI ITEM', 115, yHead + 18);
         ctx.fillText('OH GS', 440, yHead + 18);
         ctx.fillText('FISIK', 515, yHead + 18);
         ctx.fillText('SELISIH', 585, yHead + 18);
@@ -1264,7 +1267,7 @@
 
         ctx.fillStyle = '#111111';
         ctx.font = '12px Arial';
-        const label = `${it.supplier || '-'} - ${it.desc || ''}`.slice(0, 44);
+        const label = String(it.desc || '-').slice(0, 44);
 
         if (isPickerView) {
           ctx.fillText(String(it.plu || ''), 20, y + 18);
