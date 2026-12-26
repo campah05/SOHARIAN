@@ -665,8 +665,11 @@
       document.getElementById('masterItemCard').classList.toggle('hidden', !canMasterItem);
       document.getElementById('masterAccountCard').classList.toggle('hidden', !isOfficerAdmin);
 
-      if (canMasterItem && navigator.onLine) {
+      if (navigator.onLine) {
         loadMasterItems(true);
+      }
+
+      if (canMasterItem && navigator.onLine) {
         loadPluOptions();
       }
     }
