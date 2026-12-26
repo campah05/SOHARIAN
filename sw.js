@@ -1,4 +1,4 @@
-const CACHE_NAME = 'so-harian-v1';
+const CACHE_NAME = 'so-harian-v2';
 const ASSETS = [
   './',
   './index.html',
