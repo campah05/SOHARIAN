@@ -449,6 +449,11 @@
             <div>
               <label for="miBarcode">Barcode (pisahkan koma jika ada PCS &amp; CARTON)</label>
               <input type="text" id="miBarcode" placeholder="cth: 899123..., 1899123..." />
+              <div class="row" style="margin-top:6px; margin-bottom:0;">
+                <button type="button" class="btn-dark" style="flex:1; padding:7px; font-size:12px;" onclick="startMiCamera()">Scan Barcode</button>
+                <button type="button" class="btn-light" style="flex:1; padding:7px; font-size:12px;" onclick="stopMiCamera()">Tutup Kamera</button>
+              </div>
+              <div id="miReader" class="hidden" style="width:100%; min-height:180px; background:#111; border-radius:8px; overflow:hidden; margin-top:6px;"></div>
             </div>
           </div>
           <div class="grid-2">
@@ -688,6 +693,9 @@
       if (tab !== 'scan' && isRunning) {
         stopCamera();
       }
+      if (tab !== 'admin' && isMiRunning) {
+        stopMiCamera();
+      }
     }
 
     function handleLogin() {
@@ -863,6 +871,80 @@
         isRunning = false;
         setMsg('Kamera dimatikan.');
       }).catch(() => {});
+    }
+
+    let miQrCode = null;
+    let isMiRunning = false;
+    let lastMiCode = '';
+    let lastMiScanAt = 0;
+
+    function startMiCamera() {
+      if (isMiRunning) return;
+      if (isRunning) stopCamera(); // Matikan kamera tab Scan jika masih menyala
+
+      if (typeof Html5Qrcode === 'undefined') {
+        alert('Library kamera belum termuat. Ketik barcode manual.');
+        return;
+      }
+
+      const readerEl = document.getElementById('miReader');
+      readerEl.classList.remove('hidden');
+
+      if (!miQrCode) {
+        miQrCode = new Html5Qrcode('miReader');
+      }
+
+      miQrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 130 } },
+        decodedText => {
+          const now = Date.now();
+          const cleanCode = decodedText.trim();
+          if (!cleanCode) return;
+          if (cleanCode === lastMiCode && now - lastMiScanAt < 1500) return;
+          lastMiCode = cleanCode;
+          lastMiScanAt = now;
+
+          const inputEl = document.getElementById('miBarcode');
+          const existing = inputEl.value
+            .split(',')
+            .map(b => b.trim())
+            .filter(Boolean);
+
+          const isDup = existing.some(b => b.toLowerCase() === cleanCode.toLowerCase());
+          const msgEl = document.getElementById('masterItemMsg');
+          msgEl.classList.remove('hidden');
+
+          if (!isDup) {
+            existing.push(cleanCode);
+            inputEl.value = existing.join(', ');
+            msgEl.textContent = `Barcode ditambahkan: ${cleanCode}`;
+          } else {
+            msgEl.textContent = `Barcode ${cleanCode} sudah ada di kolom input.`;
+          }
+        },
+        () => {}
+      ).then(() => {
+        isMiRunning = true;
+      }).catch(err => {
+        readerEl.classList.add('hidden');
+        alert('Kamera gagal dibuka: ' + err);
+      });
+    }
+
+    function stopMiCamera() {
+      const readerEl = document.getElementById('miReader');
+      if (!miQrCode || !isMiRunning) {
+        if (readerEl) readerEl.classList.add('hidden');
+        return;
+      }
+      miQrCode.stop().then(() => {
+        isMiRunning = false;
+        readerEl.classList.add('hidden');
+      }).catch(() => {
+        isMiRunning = false;
+        readerEl.classList.add('hidden');
+      });
     }
 
     function getQueue() {
