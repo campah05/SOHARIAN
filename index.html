@@ -246,9 +246,10 @@
             <button type="button" class="btn-light" style="flex:1" onclick="stopCamera()">Matikan Kamera</button>
           </div>
           <div>
-            <label for="kodeInput">Kode Barcode (PCS / CARTON) / PLU</label>
-            <input type="text" id="kodeInput" placeholder="Hasil scan barcode batang/QR atau ketik PLU manual" oninput="previewMatchedMasterItem()" />
-            <div id="matchedItemInfo" class="hint">Scan barcode PCS / CARTON atau ketik PLU untuk melihat nama item.</div>
+            <label for="kodeInput">Kode Barcode / PLU / Nama Item</label>
+            <input type="text" id="kodeInput" placeholder="Scan barcode, ketik PLU, atau ketik nama item..." oninput="previewMatchedMasterItem()" autocomplete="off" />
+            <div id="itemSearchResults" class="hidden" style="max-height:180px; overflow-y:auto; margin-top:6px; border:1px solid #bbb; border-radius:8px; background:#fff; display:flex; flex-direction:column;"></div>
+            <div id="matchedItemInfo" class="hint">Scan barcode, ketik PLU, atau ketik nama item untuk mencari barang.</div>
 
             <!-- PANEL TAUTKAN BARCODE CEPAT (KHUSUS OFFICER & ADMIN) -->
             <div id="quickLinkBox" class="hidden" style="margin-top:8px; padding:10px; background:#f8f9fa; border:1px solid #111; border-radius:8px;">
@@ -803,7 +804,11 @@
     function previewMatchedMasterItem() {
       const code = document.getElementById('kodeInput').value.trim();
       const infoEl = document.getElementById('matchedItemInfo');
+      const searchBox = document.getElementById('itemSearchResults');
+
       if (!code) {
+        searchBox.classList.add('hidden');
+        searchBox.innerHTML = '';
         infoEl.className = 'hint';
         infoEl.style.background = '';
         infoEl.style.color = '';
@@ -811,13 +816,15 @@
         infoEl.style.borderRadius = '';
         infoEl.style.border = '';
         infoEl.style.fontSize = '';
-        infoEl.textContent = 'Scan barcode PCS / CARTON atau ketik PLU untuk melihat nama item.';
+        infoEl.textContent = 'Scan barcode, ketik PLU, atau ketik nama item untuk mencari barang.';
         closeQuickLinkBox();
         return;
       }
 
       const match = findMasterItemByCode(code);
       if (match) {
+        searchBox.classList.add('hidden');
+        searchBox.innerHTML = '';
         infoEl.className = '';
         infoEl.style.background = '#e8f5e9';
         infoEl.style.color = '#1b5e20';
@@ -828,6 +835,26 @@
         infoEl.innerHTML = `✅ <b>${match.desc}</b><br/>PLU: <b>${match.plu}</b> | Isi/CRT (C2): <b>${match.c2 || 1}</b>`;
         closeQuickLinkBox();
       } else {
+        const q = code.toLowerCase();
+        const suggestions = masterItemsList.filter(it => {
+          const desc = String(it.desc || '').toLowerCase();
+          const plu = String(it.plu || '').toLowerCase();
+          return desc.includes(q) || plu.includes(q);
+        }).slice(0, 15);
+
+        if (suggestions.length > 0) {
+          searchBox.innerHTML = suggestions.map(it => `
+            <button type="button" class="btn-light" style="text-align:left; border:none; border-bottom:1px solid #eee; border-radius:0; padding:8px 10px; font-size:12px; font-weight:normal; background:#fff;" onclick="selectItemFromSearch('${String(it.plu || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')">
+              <b>${it.desc || '-'}</b><br/>
+              <small style="color:#555;">PLU: ${it.plu || '-'} | Isi/CRT (C2): ${it.c2 || 1}</small>
+            </button>
+          `).join('');
+          searchBox.classList.remove('hidden');
+        } else {
+          searchBox.classList.add('hidden');
+          searchBox.innerHTML = '';
+        }
+
         const role = String((currentUser && currentUser.role) || '').toUpperCase();
         const canQuickLink = ['OFFICER', 'ADMIN'].includes(role);
         const safeCode = code.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -842,8 +869,17 @@
         infoEl.style.borderRadius = '6px';
         infoEl.style.border = '1px solid #ffb74d';
         infoEl.style.fontSize = '12px';
-        infoEl.innerHTML = `⚠️ Barcode/PLU <b>${code}</b> belum ada di Master Item (tetap bisa disimpan).${btnHtml}`;
+        infoEl.innerHTML = suggestions.length > 0
+          ? `🔎 Pilih item dari daftar saran di atas untuk mengisi PLU otomatis.`
+          : `⚠️ Barcode/PLU <b>${code}</b> belum ada di Master Item (tetap bisa disimpan).${btnHtml}`;
       }
+    }
+
+    function selectItemFromSearch(plu) {
+      document.getElementById('kodeInput').value = plu;
+      document.getElementById('itemSearchResults').classList.add('hidden');
+      previewMatchedMasterItem();
+      document.getElementById('crtInput').focus();
     }
 
     function openQuickLinkBox(code) {
