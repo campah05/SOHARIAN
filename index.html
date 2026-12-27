@@ -249,6 +249,17 @@
             <label for="kodeInput">Kode Barcode (PCS / CARTON) / PLU</label>
             <input type="text" id="kodeInput" placeholder="Hasil scan barcode batang/QR atau ketik PLU manual" oninput="previewMatchedMasterItem()" />
             <div id="matchedItemInfo" class="hint">Scan barcode PCS / CARTON atau ketik PLU untuk melihat nama item.</div>
+
+            <!-- PANEL TAUTKAN BARCODE CEPAT (KHUSUS OFFICER & ADMIN) -->
+            <div id="quickLinkBox" class="hidden" style="margin-top:8px; padding:10px; background:#f8f9fa; border:1px solid #111; border-radius:8px;">
+              <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <b style="font-size:12px;">Tautkan Barcode: <span id="qlBarcodeLabel">-</span></b>
+                <button type="button" class="btn-light" style="width:auto; padding:3px 8px; font-size:11px;" onclick="closeQuickLinkBox()">Tutup</button>
+              </div>
+              <input type="text" id="qlSearchInput" placeholder="Ketik PLU atau nama barang untuk mencari..." oninput="renderQuickLinkResults()" style="margin-bottom:6px;" />
+              <div id="qlResults" style="max-height:180px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;"></div>
+              <div id="qlMsg" class="hint" style="margin-top:6px;"></div>
+            </div>
           </div>
         </div>
 
@@ -449,11 +460,6 @@
             <div>
               <label for="miBarcode">Barcode (pisahkan koma jika ada PCS &amp; CARTON)</label>
               <input type="text" id="miBarcode" placeholder="cth: 899123..., 1899123..." />
-              <div class="row" style="margin-top:6px; margin-bottom:0;">
-                <button type="button" class="btn-dark" style="flex:1; padding:7px; font-size:12px;" onclick="startMiCamera()">Scan Barcode</button>
-                <button type="button" class="btn-light" style="flex:1; padding:7px; font-size:12px;" onclick="stopMiCamera()">Tutup Kamera</button>
-              </div>
-              <div id="miReader" class="hidden" style="width:100%; min-height:180px; background:#111; border-radius:8px; overflow:hidden; margin-top:6px;"></div>
             </div>
           </div>
           <div class="grid-2">
@@ -583,6 +589,7 @@
     let masterItemsList = [];
     let pluOptionsList = [];
     let accountsList = [];
+    let pendingQuickBarcode = '';
 
     (function init() {
       const now = new Date();
@@ -692,9 +699,6 @@
 
       if (tab !== 'scan' && isRunning) {
         stopCamera();
-      }
-      if (tab !== 'admin' && isMiRunning) {
-        stopMiCamera();
       }
     }
 
@@ -808,6 +812,7 @@
         infoEl.style.border = '';
         infoEl.style.fontSize = '';
         infoEl.textContent = 'Scan barcode PCS / CARTON atau ketik PLU untuk melihat nama item.';
+        closeQuickLinkBox();
         return;
       }
 
@@ -821,7 +826,15 @@
         infoEl.style.border = '1px solid #81c784';
         infoEl.style.fontSize = '13px';
         infoEl.innerHTML = `✅ <b>${match.desc}</b><br/>PLU: <b>${match.plu}</b> | Isi/CRT (C2): <b>${match.c2 || 1}</b>`;
+        closeQuickLinkBox();
       } else {
+        const role = String((currentUser && currentUser.role) || '').toUpperCase();
+        const canQuickLink = ['OFFICER', 'ADMIN'].includes(role);
+        const safeCode = code.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const btnHtml = canQuickLink
+          ? `<br/><button type="button" class="btn-dark" style="margin-top:6px; padding:6px 10px; font-size:12px;" onclick="openQuickLinkBox('${safeCode}')">+ Tautkan Barcode ke Item Ada</button>`
+          : '';
+
         infoEl.className = '';
         infoEl.style.background = '#fff3e0';
         infoEl.style.color = '#e65100';
@@ -829,8 +842,108 @@
         infoEl.style.borderRadius = '6px';
         infoEl.style.border = '1px solid #ffb74d';
         infoEl.style.fontSize = '12px';
-        infoEl.innerHTML = `⚠️ Barcode/PLU <b>${code}</b> belum ada di Master Item (tetap bisa disimpan).`;
+        infoEl.innerHTML = `⚠️ Barcode/PLU <b>${code}</b> belum ada di Master Item (tetap bisa disimpan).${btnHtml}`;
       }
+    }
+
+    function openQuickLinkBox(code) {
+      pendingQuickBarcode = String(code || '').trim();
+      if (!pendingQuickBarcode) return;
+      document.getElementById('qlBarcodeLabel').textContent = pendingQuickBarcode;
+      document.getElementById('qlSearchInput').value = '';
+      document.getElementById('qlMsg').textContent = '';
+      document.getElementById('quickLinkBox').classList.remove('hidden');
+      renderQuickLinkResults();
+      document.getElementById('qlSearchInput').focus();
+    }
+
+    function closeQuickLinkBox() {
+      const box = document.getElementById('quickLinkBox');
+      if (box) box.classList.add('hidden');
+      pendingQuickBarcode = '';
+    }
+
+    function renderQuickLinkResults() {
+      const q = document.getElementById('qlSearchInput').value.trim().toLowerCase();
+      const box = document.getElementById('qlResults');
+      const list = masterItemsList.filter(it => {
+        if (!q) return true;
+        const plu = String(it.plu || '').toLowerCase();
+        const desc = String(it.desc || '').toLowerCase();
+        return plu.includes(q) || desc.includes(q);
+      }).slice(0, 20);
+
+      if (list.length === 0) {
+        box.innerHTML = '<div class="hint">Item tidak ditemukan di Master Item.</div>';
+        return;
+      }
+
+      box.innerHTML = list.map(it => `
+        <button type="button" class="btn-light" style="text-align:left; padding:7px 9px; font-size:12px; font-weight:normal;" onclick="confirmQuickLinkBarcode(${it.row})">
+          <b>${it.plu}</b> — ${it.desc || '-'}
+        </button>
+      `).join('');
+    }
+
+    function confirmQuickLinkBarcode(rowNum) {
+      const savedCode = pendingQuickBarcode;
+      if (!currentUser || !savedCode) return;
+      if (!navigator.onLine) {
+        document.getElementById('qlMsg').textContent = 'Butuh koneksi internet untuk menyimpan barcode baru.';
+        return;
+      }
+
+      const target = masterItemsList.find(it => Number(it.row) === Number(rowNum));
+      if (!target) return;
+
+      const existing = String(target.barcode || '')
+        .split(',')
+        .map(b => b.trim())
+        .filter(Boolean);
+
+      if (!existing.some(b => b.toLowerCase() === savedCode.toLowerCase())) {
+        existing.push(savedCode);
+      }
+
+      const updatedItem = {
+        row: target.row,
+        barcode: existing.join(', '),
+        plu: target.plu,
+        desc: target.desc,
+        supplier: target.supplier,
+        c2: target.c2 || 1,
+        avg: target.avg || 0,
+        lokasi: target.lokasi || ''
+      };
+
+      const msgEl = document.getElementById('qlMsg');
+      msgEl.textContent = 'Menyimpan barcode ke Master Item...';
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'save_master_item',
+          item: updatedItem,
+          userRole: currentUser.role
+        })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (!res || !res.success) {
+          msgEl.textContent = (res && res.message) || 'Gagal menyimpan barcode.';
+          return;
+        }
+        target.barcode = updatedItem.barcode;
+        localStorage.setItem(MASTER_ITEMS_CACHE_KEY, JSON.stringify(masterItemsList));
+        renderMasterItemTable();
+        closeQuickLinkBox();
+        previewMatchedMasterItem();
+        setMsg(`Barcode ${savedCode} berhasil ditautkan ke PLU ${target.plu}.`);
+      })
+      .catch(err => {
+        msgEl.textContent = 'Error menyimpan: ' + err;
+      });
     }
 
     function startCamera() {
@@ -871,80 +984,6 @@
         isRunning = false;
         setMsg('Kamera dimatikan.');
       }).catch(() => {});
-    }
-
-    let miQrCode = null;
-    let isMiRunning = false;
-    let lastMiCode = '';
-    let lastMiScanAt = 0;
-
-    function startMiCamera() {
-      if (isMiRunning) return;
-      if (isRunning) stopCamera(); // Matikan kamera tab Scan jika masih menyala
-
-      if (typeof Html5Qrcode === 'undefined') {
-        alert('Library kamera belum termuat. Ketik barcode manual.');
-        return;
-      }
-
-      const readerEl = document.getElementById('miReader');
-      readerEl.classList.remove('hidden');
-
-      if (!miQrCode) {
-        miQrCode = new Html5Qrcode('miReader');
-      }
-
-      miQrCode.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 220, height: 130 } },
-        decodedText => {
-          const now = Date.now();
-          const cleanCode = decodedText.trim();
-          if (!cleanCode) return;
-          if (cleanCode === lastMiCode && now - lastMiScanAt < 1500) return;
-          lastMiCode = cleanCode;
-          lastMiScanAt = now;
-
-          const inputEl = document.getElementById('miBarcode');
-          const existing = inputEl.value
-            .split(',')
-            .map(b => b.trim())
-            .filter(Boolean);
-
-          const isDup = existing.some(b => b.toLowerCase() === cleanCode.toLowerCase());
-          const msgEl = document.getElementById('masterItemMsg');
-          msgEl.classList.remove('hidden');
-
-          if (!isDup) {
-            existing.push(cleanCode);
-            inputEl.value = existing.join(', ');
-            msgEl.textContent = `Barcode ditambahkan: ${cleanCode}`;
-          } else {
-            msgEl.textContent = `Barcode ${cleanCode} sudah ada di kolom input.`;
-          }
-        },
-        () => {}
-      ).then(() => {
-        isMiRunning = true;
-      }).catch(err => {
-        readerEl.classList.add('hidden');
-        alert('Kamera gagal dibuka: ' + err);
-      });
-    }
-
-    function stopMiCamera() {
-      const readerEl = document.getElementById('miReader');
-      if (!miQrCode || !isMiRunning) {
-        if (readerEl) readerEl.classList.add('hidden');
-        return;
-      }
-      miQrCode.stop().then(() => {
-        isMiRunning = false;
-        readerEl.classList.add('hidden');
-      }).catch(() => {
-        isMiRunning = false;
-        readerEl.classList.add('hidden');
-      });
     }
 
     function getQueue() {
@@ -1318,7 +1357,8 @@
       ctx.fillText(`SELISIH SO - ${jenisSO} (${tanggal})`, 16, 26);
       ctx.fillStyle = '#ffffff';
       ctx.font = '13px Arial';
-      const totalRp = Math.round(Number(lastDiffRes.sumRupiah || 0));
+
+      const totalRp = Math.round(Number((lastDiffRes && lastDiffRes.sumRupiah) || 0));
       const rpSign = totalRp < 0 ? '-' : '';
       const totalRpText = `${rpSign}Rp ${Math.abs(totalRp).toLocaleString('id-ID')}`;
 
