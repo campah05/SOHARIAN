@@ -591,6 +591,7 @@
     let pluOptionsList = [];
     let accountsList = [];
     let pendingQuickBarcode = '';
+    let isSyncing = false;
 
     (function init() {
       const now = new Date();
@@ -1116,7 +1117,19 @@
       setMsg(`Tersimpan di HP: ${itemLabel} (${reefer}) | CRT: ${crt}, PCS: ${pcs}`);
     }
 
-    function syncToServer() {
+    async function fetchWithTimeout(url, options, timeoutMs) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function syncToServer() {
+      if (isSyncing) return;
+
       const queue = getQueue();
       if (queue.length === 0) {
         setMsg('Tidak ada antrean untuk dikirim.');
@@ -1128,28 +1141,63 @@
       }
 
       const btn = document.getElementById('syncBtn');
-      btn.disabled = true;
-      setMsg(`Mengirim ${queue.length} antrean ke Google Sheets...`);
+      const BATCH_SIZE = 5;
+      const TIMEOUT_MS = 30000;
+      const totalQueue = queue.length;
+      let totalSynced = 0;
 
-      fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'sync', queue })
-      })
-      .then(r => r.json())
-      .then(res => {
-        btn.disabled = false;
-        const syncedIds = (res && Array.isArray(res.syncedIds)) ? res.syncedIds : [];
-        if (syncedIds.length > 0) {
-          const remaining = getQueue().filter(item => !syncedIds.includes(item.syncId));
-          saveQueue(remaining);
+      isSyncing = true;
+      btn.disabled = true;
+
+      try {
+        for (let i = 0; i < queue.length; i += BATCH_SIZE) {
+          const batch = queue.slice(i, i + BATCH_SIZE);
+          const batchNum = Math.floor(i / BATCH_SIZE) + 1;
+          const totalBatches = Math.ceil(queue.length / BATCH_SIZE);
+
+          setMsg(`Mengirim batch ${batchNum}/${totalBatches} (${totalSynced}/${totalQueue} selesai)...`);
+
+          const response = await fetchWithTimeout(
+            API_URL,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'sync', queue: batch })
+            },
+            TIMEOUT_MS
+          );
+
+          const res = await response.json();
+          const syncedIds = (res && Array.isArray(res.syncedIds)) ? res.syncedIds : [];
+
+          if (syncedIds.length > 0) {
+            const remaining = getQueue().filter(item => !syncedIds.includes(item.syncId));
+            saveQueue(remaining);
+            totalSynced += syncedIds.length;
+          }
+
+          if (!res || res.success === false) {
+            setMsg(`Sebagian terkirim (${totalSynced}/${totalQueue}). ${(res && res.message) || 'Server mengembalikan status gagal.'}`);
+            return;
+          }
         }
-        setMsg((res && res.message) || 'Sinkronisasi selesai.');
-      })
-      .catch(err => {
+
+        const sisa = getQueue().length;
+        if (sisa === 0) {
+          setMsg(`Selesai! Semua ${totalSynced} antrean berhasil masuk ke Google Sheets.`);
+        } else {
+          setMsg(`Selesai memproses: ${totalSynced} terkirim, ${sisa} masih tersisa di antrean.`);
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          setMsg(`Timeout (>30 detik) saat kirim batch. Terkirim sebelumnya: ${totalSynced}/${totalQueue}. ⚠️ Cek Google Sheets dulu apakah data batch terakhir sudah masuk sebelum tekan Kirim ke Sheet lagi.`);
+        } else {
+          setMsg(`Gagal kirim ke server (terkirim: ${totalSynced}/${totalQueue}, sisanya tetap aman di HP): ` + err);
+        }
+      } finally {
+        isSyncing = false;
         btn.disabled = false;
-        setMsg('Gagal kirim ke server (data tetap aman di HP): ' + err);
-      });
+      }
     }
 
     function hapusSemuaAntrean() {
